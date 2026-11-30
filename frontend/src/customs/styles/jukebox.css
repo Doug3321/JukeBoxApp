@@ -168,7 +168,7 @@
    ========================================================================== */
 .jk-stage {
   display: grid;
-  grid-template-columns: 310px 1fr;
+  grid-template-columns: 240px 1fr;
   gap: 28px;
   align-items: center;
   background:
@@ -177,7 +177,7 @@
     #0d121f;
   border: 1px solid #1e2a45;
   border-radius: 20px;
-  padding: 20px 28px;
+  padding: 18px 28px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
@@ -186,53 +186,33 @@
   min-height: 0;
 }
 
-/* Capa do álbum + Disco de vinil girando atrás */
-.jk-vinyl-showcase {
-  position: relative;
-  width: 286px;
-  height: 196px;
+/* Disco de vinil solo girando com capa do álbum no centro */
+.jk-vinyl-solo-wrap {
+  display: grid;
+  place-items: center;
+  width: 224px;
+  height: 224px;
   margin: 0 auto;
-  display: flex;
-  align-items: center;
-}
-
-.jk-cover-sleeve {
-  position: relative;
-  z-index: 2;
-  width: 196px;
-  height: 196px;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 2px solid rgba(0, 176, 255, 0.42);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.68);
-  flex-shrink: 0;
-}
-
-.jk-cover-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 
 .jk-vinyl-disc {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 184px;
-  height: 184px;
-  margin-top: -92px;
+  position: relative;
   border-radius: 50%;
-  z-index: 1;
   background:
     radial-gradient(circle at center, #0a0e18 0%, #141926 32%, #070a11 33%, #141926 56%, #070a11 57%, #181f2e 78%, #070a11 100%);
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  border: 2px solid rgba(255, 255, 255, 0.15);
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.72),
-    inset 0 0 18px rgba(0, 176, 255, 0.16);
+    0 12px 34px rgba(0, 0, 0, 0.72),
+    0 0 26px rgba(0, 176, 255, 0.14),
+    inset 0 0 20px rgba(0, 176, 255, 0.16);
   display: grid;
   place-items: center;
   animation: jkVinylSpin 7s linear infinite;
+}
+
+.jk-vinyl-disc-solo {
+  width: 214px;
+  height: 214px;
 }
 
 .jk-vinyl-grooves {
@@ -241,8 +221,8 @@
   border-radius: 50%;
   background: repeating-radial-gradient(
     circle at center,
-    rgba(255, 255, 255, 0.04) 0px,
-    rgba(255, 255, 255, 0.04) 1px,
+    rgba(255, 255, 255, 0.045) 0px,
+    rgba(255, 255, 255, 0.045) 1px,
     transparent 2px,
     transparent 6px
   );
@@ -260,7 +240,7 @@
     rgba(255, 255, 255, 0.14) 22deg,
     transparent 50deg,
     transparent 185deg,
-    rgba(0, 176, 255, 0.16) 210deg,
+    rgba(0, 176, 255, 0.18) 210deg,
     transparent 245deg
   );
   pointer-events: none;
@@ -268,11 +248,12 @@
 
 .jk-vinyl-label {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   overflow: hidden;
-  border: 2px solid rgba(0, 230, 118, 0.55);
+  border: 2.5px solid rgba(0, 230, 118, 0.6);
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.65);
   display: grid;
   place-items: center;
   z-index: 2;
@@ -284,13 +265,32 @@
   object-fit: cover;
 }
 
+.jk-vinyl-label-fallback {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #00b0ff, #00e676);
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+}
+
+.jk-vinyl-label-fallback span {
+  font-size: 10px;
+  font-weight: 900;
+  color: #060911;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
 .jk-vinyl-hole {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #080b12;
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  z-index: 3;
 }
 
 @keyframes jkVinylSpin {
@@ -820,30 +820,24 @@
   }
 
   .jk-stage {
-    padding: 14px 22px;
+    padding: 12px 22px;
     gap: 20px;
-    grid-template-columns: 250px 1fr;
+    grid-template-columns: 184px 1fr;
   }
 
-  .jk-vinyl-showcase {
-    width: 236px;
-    height: 158px;
+  .jk-vinyl-solo-wrap {
+    width: 170px;
+    height: 170px;
   }
 
-  .jk-cover-sleeve {
-    width: 158px;
-    height: 158px;
-  }
-
-  .jk-vinyl-disc {
-    width: 148px;
-    height: 148px;
-    margin-top: -74px;
+  .jk-vinyl-disc-solo {
+    width: 164px;
+    height: 164px;
   }
 
   .jk-vinyl-label {
-    width: 52px;
-    height: 52px;
+    width: 74px;
+    height: 74px;
   }
 
   .jk-track-info {

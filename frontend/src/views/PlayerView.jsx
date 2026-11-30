@@ -3,10 +3,11 @@ import { fmtSegundos } from "../customs/utils/formatters";
 
 /**
  * TELA 1 — Tela de Tocar Música (Exibição Principal da JukeBox — sem rolagem).
- * - Centro: capa do álbum com disco de vinil girando, gênero principal em destaque
- *   (subgêneros quase invisíveis), título, artista, álbum, classificação e progresso.
+ * - Centro: disco de vinil girando com a capa do álbum (caso exista) no centro,
+ *   gênero principal em destaque (subgêneros quase invisíveis), título, artista,
+ *   álbum, classificação e barra de progresso/duração.
  * - Parte inferior: opções numeradas 1..4 (excluindo a música atual e sem contagem de votos),
- *   5 (Próxima música) e 6 (Pular gênero -> Tela 2). Votação feita pelo celular.
+ *   5 (Próxima música) e 6 (Mudar Gênero -> Tela 2).
  * - Rodapé: opção para acessar configurações de ADM (login -> Tela 4).
  */
 export default function PlayerView({
@@ -31,7 +32,7 @@ export default function PlayerView({
 
   return (
     <div className="jk-screen jk-screen-player" data-cy="screen-player">
-      {/* Cabeçalho compacto da JukeBox (sem "Tocando Agora") */}
+      {/* Cabeçalho compacto da JukeBox */}
       <header className="jk-header jk-header-compact">
         <div className="jk-brand">
           <span className="jk-brand-icon jk-brand-icon-sm" aria-hidden="true">
@@ -41,25 +42,24 @@ export default function PlayerView({
             JUKE<span>BOX</span>
           </span>
         </div>
-
-        <span className="jk-mobile-cue">📱 Vote pelo celular usando o número</span>
       </header>
 
-      {/* CENTRO DA TELA — Música em Reprodução com Disco Girando */}
+      {/* CENTRO DA TELA — Disco de Vinil Girando com Capa do Álbum no Centro */}
       <section className="jk-stage jk-stage-fit">
-        <div className="jk-vinyl-showcase">
-          <div className="jk-cover-sleeve">
-            <img
-              src={musicaAtual.capaUrl}
-              alt={`Capa do álbum ${musicaAtual.album}`}
-              className="jk-cover-img"
-            />
-          </div>
-
-          <div className="jk-vinyl-disc" aria-hidden="true">
+        <div className="jk-vinyl-solo-wrap">
+          <div className="jk-vinyl-disc jk-vinyl-disc-solo">
             <div className="jk-vinyl-grooves" />
-            <div className="jk-vinyl-label">
-              <img src={musicaAtual.capaUrl} alt="" />
+            <div className="jk-vinyl-label jk-vinyl-label-lg">
+              {musicaAtual.capaUrl ? (
+                <img
+                  src={musicaAtual.capaUrl}
+                  alt={`Capa do álbum ${musicaAtual.album}`}
+                />
+              ) : (
+                <div className="jk-vinyl-label-fallback">
+                  <span>{musicaAtual.generoPrincipal}</span>
+                </div>
+              )}
               <span className="jk-vinyl-hole" />
             </div>
           </div>
@@ -108,13 +108,12 @@ export default function PlayerView({
         </div>
       </section>
 
-      {/* PARTE DE BAIXO — Opções 1..4 (sem contagem de votos) + 5 Próxima + 6 Pular Gênero */}
+      {/* PARTE DE BAIXO — Opções 1..4 (sem contagem de votos) + 5 Próxima + 6 Mudar Gênero */}
       <section className="jk-panel jk-panel-compact">
         <div className="jk-panel-header jk-panel-header-compact">
           <h2>
             Músicas de <span className="jk-accent">{musicaAtual.generoPrincipal}</span>
           </h2>
-          <span className="muted small">Escolha o número no seu celular</span>
         </div>
 
         <div className="jk-options-grid jk-options-grid-compact">
@@ -140,7 +139,7 @@ export default function PlayerView({
 
           <OptionKeyCard
             numero={6}
-            titulo="Pular Gênero"
+            titulo="Mudar Gênero"
             subtitulo="Trocar o gênero principal da JukeBox"
             variante="action-genre"
             meta="🔀 Gêneros"
