@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   GENRE_SELECTION_SETS,
   NOW_PLAYING_MOCK,
@@ -26,7 +26,7 @@ export default function App() {
 
   const generosExibidos = GENRE_SELECTION_SETS[paginaGeneros % GENRE_SELECTION_SETS.length];
 
-  const handleSelecionarGenero = (itemGenero) => {
+  const handleSelecionarGenero = useCallback((itemGenero) => {
     setResultadoVotacao({
       generoEscolhido: itemGenero.genero,
       corGenero: itemGenero.cor,
@@ -37,7 +37,7 @@ export default function App() {
       capaUrl: itemGenero.capaUrl,
     });
     setTelaAtual("result");
-  };
+  }, []);
 
   const handleMaisGeneros = () => {
     setPaginaGeneros((p) => (p + 1) % GENRE_SELECTION_SETS.length);
@@ -97,7 +97,6 @@ export default function App() {
           generosExibidos={generosExibidos}
           onSelecionarGenero={handleSelecionarGenero}
           onMaisGeneros={handleMaisGeneros}
-          onVoltarPlayer={() => setTelaAtual("player")}
         />
       )}
 

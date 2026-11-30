@@ -1,88 +1,162 @@
-import OptionKeyCard from "../customs/components/OptionKeyCard";
+import { useEffect, useMemo, useState } from "react";
+import { fmtSegundos } from "../customs/utils/formatters";
+
+const TEMPO_VOTACAO_SEGUNDOS = 60;
+const TEMPO_EXIBICAO_VOTOS_MS = 5000;
 
 /**
- * TELA 2 — Seleção de Música para Mudança de Gênero.
- * Exibe músicas mais votadas de 7 gêneros sorteados (1..7)
- * e a opção 8 (Mais gêneros) para carregar um novo conjunto de gêneros.
- * Ao selecionar uma opção (1..7), exibe a Tela 3 (Resultado da Votação).
+ * TELA 2 — Seleção de Música para Mudança de Gênero (sem rolagem).
+ * - Exibe 7 músicas representantes de gêneros sorteados (1..7) + 8 (Mais Gêneros).
+ * - Contagem regressiva de 01:00 para escolha do novo gênero.
+ * - Clicar em "8 - Mais Gêneros" atualiza a lista e reinicia o contador para 01:00.
+ * - Ao fim da contagem, exibe os votos por 5 segundos (sem contador desses 5s)
+ *   e avança automaticamente para a Tela 3 (Resultado da Votação).
  */
 export default function GenreSelectionView({
   generosExibidos,
   onSelecionarGenero,
   onMaisGeneros,
-  onVoltarPlayer,
 }) {
+  const [tempoRestante, setTempoRestante] = useState(TEMPO_VOTACAO_SEGUNDOS);
+  const [exibindoVotos, setExibindoVotos] = useState(false);
+
+  const generoVencedor = useMemo(() => {
+    if (!generosExibidos.length) return null;
+    return generosExibidos.reduce((maior, atual) =>
+      atual.votos > maior.votos ? atual : maior
+    );
+  }, [generosExibidos]);
+
+  // Cronômetro regressivo de 1 minuto
+  useEffect(() => {
+    if (exibindoVotos) return undefined;
+
+    if (tempoRestante <= 0) {
+      setExibindoVotos(true);
+      return undefined;
+    }
+
+    const timer = setInterval(() => {
+      setTempoRestante((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [tempoRestante, exibindoVotos]);
+
+  // Após encerrar a contagem, exibe os votos por 5 segundos e vai para a Tela 3
+  useEffect(() => {
+    if (!exibindoVotos || !generoVencedor) return undefined;
+
+    const timeout = setTimeout(() => {
+      onSelecionarGenero(generoVencedor);
+    }, TEMPO_EXIBICAO_VOTOS_MS);
+
+    return () => clearTimeout(timeout);
+  }, [exibindoVotos, generoVencedor, onSelecionarGenero]);
+
+  const handleMaisGeneros = () => {
+    onMaisGeneros();
+    setExibindoVotos(false);
+    setTempoRestante(TEMPO_VOTACAO_SEGUNDOS);
+  };
+
+  const progressoTimer = Math.round((tempoRestante / TEMPO_VOTACAO_SEGUNDOS) * 100);
+  const tempoCritico = !exibindoVotos && tempoRestante <= 10;
+
   return (
-    <div className="jk-screen" data-cy="screen-genre-selection">
-      <header className="jk-header">
+    <div className="jk-screen jk-screen-genres" data-cy="screen-genre-selection">
+      <header className="jk-header jk-header-compact">
         <div className="jk-brand">
-          <span className="jk-brand-icon" aria-hidden="true">
+          <span className="jk-brand-icon jk-brand-icon-sm" aria-hidden="true">
             🎚️
           </span>
           <div>
-            <span className="jk-brand-title">
-              TROCAR <span>GÊNERO</span>
+            <span className="jk-brand-title jk-brand-title-sm">
+              MUDAR <span>GÊNERO</span>
             </span>
-            <p className="jk-brand-sub">
-              Escolha a música mais votada do gênero que vai assumir a JukeBox
-            </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          className="jk-ghost-btn"
-          onClick={onVoltarPlayer}
-          data-cy="back-to-player"
+        {/* Cronômetro de 1 minuto da votação */}
+        <div
+          className={`jk-timer-box ${tempoCritico ? "is-urgent" : ""} ${
+            exibindoVotos ? "is-done" : ""
+          }`}
+          data-cy="genre-vote-timer"
         >
-          ← Voltar ao Player
-        </button>
+          <span className="jk-timer-label">
+            {exibindoVotos ? "Votação encerrada" : "Tempo para votar"}
+          </span>
+          <span className="jk-timer-value">{fmtSegundos(tempoRestante)}</span>
+        </div>
       </header>
 
-      <section className="jk-panel jk-panel-full">
-        <div className="jk-panel-header">
+      {/* Barra visual do tempo restante */}
+      <div className="jk-timer-bar-track" aria-hidden="true">
+        <div
+          className={`jk-timer-bar-fill ${tempoCritico ? "is-urgent" : ""}`}
+          style={{ width: `${progressoTimer}%` }}
+        />
+      </div>
+
+      <section className="jk-panel jk-panel-genres">
+        <div className="jk-panel-header jk-panel-header-compact">
           <div>
-            <h2>Músicas em Destaque por Gênero</h2>
+            <h2>Escolha o Próximo Gênero</h2>
             <p className="muted small">
-              A música escolhida define o próximo gênero principal exibido na Tela 1
+              A música escolhida define o próximo gênero principal exibido na JukeBox
             </p>
           </div>
-          <span className="jk-panel-hint">Teclado numérico: 1 – 8</span>
         </div>
 
-        <div className="jk-genre-grid">
-          {generosExibidos.map((item) => (
-            <OptionKeyCard
-              key={`${item.numero}-${item.genero}`}
-              numero={item.numero}
-              titulo={item.genero}
-              subtitulo={`${item.artista} — ${item.musica}`}
-              badge="Mais votada"
-              meta={`${item.votos} votos`}
-              variante="genre"
-              corDestaque={item.cor}
-              onClick={() => onSelecionarGenero(item)}
-              dataCy={`genre-option-${item.numero}`}
-            />
-          ))}
+        <div className="jk-genre-grid jk-genre-grid-fit">
+          {generosExibidos.map((item) => {
+            const isVencedor = exibindoVotos && generoVencedor?.genero === item.genero;
 
-          <OptionKeyCard
-            numero={8}
-            titulo="Mais Gêneros"
-            subtitulo="Atualiza a lista exibindo gêneros diferentes dos atuais"
-            variante="action-more"
-            meta="🔄 Atualizar"
-            onClick={onMaisGeneros}
-            dataCy="genre-option-more"
-          />
+            return (
+              <button
+                key={`${item.numero}-${item.genero}`}
+                type="button"
+                className={`jk-key-card jk-genre-card ${isVencedor ? "is-winner" : ""}`}
+                style={{ "--key-accent": item.cor }}
+                onClick={() => onSelecionarGenero(item)}
+                data-cy={`genre-option-${item.numero}`}
+              >
+                <span className="jk-key-num">{item.numero}</span>
+
+                <div className="jk-genre-card-body">
+                  <span className="jk-genre-pill">{item.genero}</span>
+                  <span className="jk-genre-track-name">{item.musica}</span>
+                  <span className="jk-genre-track-artist">{item.artista}</span>
+                </div>
+
+                {exibindoVotos && (
+                  <span className="jk-vote-reveal" data-cy={`genre-votes-${item.numero}`}>
+                    <strong>{item.votos}</strong>
+                    <small>votos</small>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            className="jk-key-card jk-key-action-more jk-genre-card"
+            onClick={handleMaisGeneros}
+            data-cy="genre-option-more"
+          >
+            <span className="jk-key-num">8</span>
+
+            <div className="jk-genre-card-body">
+              <span className="jk-genre-track-name">Mais Gêneros</span>
+              <span className="jk-genre-track-artist">Atualizar a lista de gêneros</span>
+            </div>
+
+            <span className="jk-key-meta">🔄 Atualizar</span>
+          </button>
         </div>
       </section>
-
-      <footer className="jk-footer">
-        <span className="muted small">
-          Selecione de 1 a 7 para confirmar o novo gênero ou 8 para sortear outros estilos
-        </span>
-      </footer>
     </div>
   );
 }
