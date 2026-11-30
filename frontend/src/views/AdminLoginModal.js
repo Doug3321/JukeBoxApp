@@ -26,7 +26,7 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
     e.preventDefault();
 
     if (login.trim() !== ADMIN_LOGIN_TEMP || senha !== ADMIN_PASS_TEMP) {
-      setErro("Login ou senha inválidos.");
+      setErro("Credenciais inválidas.");
       return;
     }
 
@@ -40,12 +40,7 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
     <div className="modal-backdrop" onClick={handleFechar} data-cy="admin-login-modal">
       <div className="modal-content jk-login-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <div>
-            <h3>🔒 Acesso Administrativo</h3>
-            <p className="muted small" style={{ marginTop: 4 }}>
-              Autentique-se para abrir o Dashboard CRUD da JukeBox
-            </p>
-          </div>
+          <h3>🔒 Acesso Administrativo</h3>
           <button
             type="button"
             className="modal-close"
@@ -56,20 +51,19 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
           </button>
         </div>
 
-        <form className="modal-form" onSubmit={handleSubmit}>
+        <form className="modal-form" onSubmit={handleSubmit} noValidate>
           <div className="form-group">
             <label htmlFor="adm-login">Login</label>
             <input
               id="adm-login"
               type="text"
-              placeholder="Digite o login de administrador"
+              placeholder="Digite o login"
               value={login}
               onChange={(e) => {
                 setLogin(e.target.value);
                 if (erro) setErro("");
               }}
               autoFocus
-              required
               data-cy="admin-login-input"
             />
           </div>
@@ -85,27 +79,19 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
                 setSenha(e.target.value);
                 if (erro) setErro("");
               }}
-              required
               data-cy="admin-password-input"
             />
           </div>
 
           {erro && (
             <div className="jk-login-error" role="alert" data-cy="admin-login-error">
-              ⚠️ {erro}
+              {erro}
             </div>
           )}
 
-          <div className="jk-login-hint">
-            <span>🛡️ Protegido por JWT Bearer Token + RBAC (role: admin)</span>
-          </div>
-
           <div className="modal-actions">
-            <button type="button" className="btn-cancelar" onClick={handleFechar}>
-              Cancelar
-            </button>
             <button type="submit" className="btn-salvar" data-cy="admin-login-submit">
-              Entrar no Dashboard
+              Entrar
             </button>
           </div>
         </form>

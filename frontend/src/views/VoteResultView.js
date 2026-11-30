@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 
-const TEMPO_EXIBICAO_RESULTADO_MS = 7000;
+const TEMPO_EXIBICAO_RESULTADO_MS = 5000;
 
 /**
  * TELA 3 — Resultado da Votação (sem rolagem).
  * Exibe a música vencedora, o gênero escolhido e o aviso de que a JukeBox
  * passará a exibir músicas daquele gênero. Retorna automaticamente para
- * a Tela 1 após 7 segundos (sem exibir contador).
+ * a Tela 1 após 5 segundos (sem exibir contador).
  */
 export default function VoteResultView({ resultado, onVoltarPlayer }) {
   useEffect(() => {

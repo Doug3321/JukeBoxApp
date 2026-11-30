@@ -51,6 +51,35 @@
   color: #f8fafc;
 }
 
+.jk-preview-sep {
+  width: 1px;
+  height: 18px;
+  background: #22304f;
+  margin: 0 2px;
+}
+
+.jk-preview-bar button.jk-preview-sim {
+  border-color: rgba(0, 176, 255, 0.45);
+  color: #7dd3fc;
+  background: rgba(0, 176, 255, 0.08);
+}
+
+.jk-preview-bar button.jk-preview-sim:hover {
+  background: rgba(0, 176, 255, 0.18);
+  color: #ffffff;
+}
+
+.jk-preview-toast {
+  font-size: 11px;
+  font-weight: 600;
+  color: #00e676;
+  background: rgba(0, 230, 118, 0.12);
+  border: 1px solid rgba(0, 230, 118, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+  animation: fadeIn 0.2s ease-out;
+}
+
 /* Container padrão das telas da JukeBox */
 .jk-screen {
   max-width: 1180px;

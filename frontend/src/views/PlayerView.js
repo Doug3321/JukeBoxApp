@@ -13,6 +13,8 @@ import { fmtSegundos } from "../customs/utils/formatters";
 export default function PlayerView({
   musicaAtual,
   opcoesMusicas,
+  onVotarMusica,
+  onProximaMusica,
   onIrParaGeneros,
   onAbrirLoginAdm,
 }) {
@@ -124,6 +126,7 @@ export default function PlayerView({
               titulo={`${item.artista} — ${item.titulo}`}
               subtitulo={`Álbum: ${item.album} · ${item.duracao}`}
               variante="default"
+              onClick={() => onVotarMusica && onVotarMusica(item)}
               dataCy={`track-option-${idx + 1}`}
             />
           ))}
@@ -134,6 +137,7 @@ export default function PlayerView({
             subtitulo="Pula para a música mais votada da lista"
             variante="action-next"
             meta="⏭ Pular"
+            onClick={onProximaMusica}
             dataCy="option-next-track"
           />
 

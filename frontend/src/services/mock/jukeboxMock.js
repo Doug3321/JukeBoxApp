@@ -1,9 +1,12 @@
 /**
- * Dados estáticos iniciais para construção visual das Telas 1, 2 e 3 da JukeBox.
- * Serão substituídos pela API REST / YouTube Music Adapter na próxima etapa.
+ * Catálogo e motor Mock completo da JukeBox para testes ponta a ponta no front-end.
+ * Contém 14 gêneros com 5 músicas cada (70 faixas), garantindo que:
+ * - A música tocando nunca apareça nas opções 1..4 da Tela 1.
+ * - Ao escolher um novo gênero (Tela 2 -> Tela 3 -> Tela 1), a faixa vencedora
+ *   comece a tocar e as 4 opções seguintes sejam daquele mesmo gênero.
  */
 
-const createCoverArt = (title, accentA, accentB) =>
+const createCoverArt = (label, accentA, accentB) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
       <defs>
@@ -13,219 +16,286 @@ const createCoverArt = (title, accentA, accentB) =>
         </linearGradient>
         <radialGradient id="glow" cx="50%" cy="45%" r="55%">
           <stop offset="0%" stop-color="rgba(255,255,255,0.28)" />
-          <stop offset="100%" stop-color="rgba(8,11,18,0.85)" />
+          <stop offset="100%" stop-color="rgba(8,11,18,0.82)" />
         </radialGradient>
       </defs>
       <rect width="400" height="400" fill="#080b12" />
-      <rect width="400" height="400" fill="url(#bg)" opacity="0.82" />
+      <rect width="400" height="400" fill="url(#bg)" opacity="0.88" />
       <rect width="400" height="400" fill="url(#glow)" />
-      <circle cx="200" cy="185" r="108" fill="#090d16" stroke="rgba(255,255,255,0.22)" stroke-width="4" />
-      <circle cx="200" cy="185" r="82" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
-      <circle cx="200" cy="185" r="56" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
-      <circle cx="200" cy="185" r="32" fill="${accentA}" />
-      <circle cx="200" cy="185" r="9" fill="#080b12" />
-      <text x="200" y="346" text-anchor="middle" fill="#f8fafc" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="2">${title}</text>
+      <circle cx="200" cy="200" r="128" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="5" />
+      <circle cx="200" cy="200" r="88" fill="rgba(8,11,18,0.35)" stroke="rgba(255,255,255,0.16)" stroke-width="3" />
+      <text x="200" y="208" text-anchor="middle" fill="#f8fafc" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" letter-spacing="2">${label}</text>
     </svg>
   `)}`;
 
-export const NOW_PLAYING_MOCK = {
-  id: "trk-rock-00",
-  titulo: "Zóio de Lula",
-  artista: "Charlie Brown Jr.",
-  album: "Preço Curto... Prazo Longo",
-  capaUrl: createCoverArt("ROCK EDITION", "#00B0FF", "#00E676"),
-  classificacao: "Livre",
-  notaClassificacao: "9.4",
-  popularidade: 91,
-  duracaoSegundos: 252, // 04:12
-  tempoAtualSegundos: 104, // 01:44
-  generoPrincipal: "ROCK",
-  subgeneros: ["Skate Punk", "Rock Alternativo", "Rock Nacional"],
+export const GENRES_CATALOG = [
+  {
+    genero: "ROCK",
+    cor: "#00B0FF",
+    corB: "#00E676",
+    subgeneros: ["Skate Punk", "Rock Alternativo", "Rock Nacional"],
+    musicas: [
+      { id: "rock-1", titulo: "Zóio de Lula", artista: "Charlie Brown Jr.", album: "Preço Curto... Prazo Longo", duracaoSegundos: 252, nota: "9.4", classificacao: "Livre" },
+      { id: "rock-2", titulo: "Tamo Aí na Atividade", artista: "Charlie Brown Jr.", album: "Tamo Aí na Atividade", duracaoSegundos: 218, nota: "9.5", classificacao: "Livre" },
+      { id: "rock-3", titulo: "Tempo Perdido", artista: "Legião Urbana", album: "Dois", duracaoSegundos: 302, nota: "9.7", classificacao: "Livre" },
+      { id: "rock-4", titulo: "In The End", artista: "Linkin Park", album: "Hybrid Theory", duracaoSegundos: 216, nota: "9.6", classificacao: "12+" },
+      { id: "rock-5", titulo: "Californication", artista: "Red Hot Chili Peppers", album: "Californication", duracaoSegundos: 329, nota: "9.3", classificacao: "14+" },
+    ],
+  },
+  {
+    genero: "REGGAE",
+    cor: "#22C55E",
+    corB: "#EAB308",
+    subgeneros: ["Roots Reggae", "Dub", "Reggae Nacional"],
+    musicas: [
+      { id: "reg-1", titulo: "Is This Love", artista: "Bob Marley & The Wailers", album: "Kaya", duracaoSegundos: 232, nota: "9.6", classificacao: "Livre" },
+      { id: "reg-2", titulo: "Three Little Birds", artista: "Bob Marley & The Wailers", album: "Exodus", duracaoSegundos: 180, nota: "9.5", classificacao: "Livre" },
+      { id: "reg-3", titulo: "Presente de um Beija-Flor", artista: "Natiruts", album: "Nativus", duracaoSegundos: 245, nota: "9.2", classificacao: "Livre" },
+      { id: "reg-4", titulo: "Me Namora", artista: "Edu Ribeiro", album: "Luau", duracaoSegundos: 224, nota: "8.9", classificacao: "Livre" },
+      { id: "reg-5", titulo: "Liberdade Pra Dentro da Cabeça", artista: "Natiruts", album: "Nativus", duracaoSegundos: 266, nota: "9.1", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "RAP",
+    cor: "#F59E0B",
+    corB: "#EF4444",
+    subgeneros: ["Boom Bap", "Rap Nacional", "Consciente"],
+    musicas: [
+      { id: "rap-1", titulo: "Negro Drama", artista: "Racionais MC's", album: "Nada Como um Dia Após o Outro Dia", duracaoSegundos: 412, nota: "9.8", classificacao: "16+" },
+      { id: "rap-2", titulo: "Vida Loka Pt. 1", artista: "Racionais MC's", album: "Nada Como um Dia Após o Outro Dia", duracaoSegundos: 303, nota: "9.6", classificacao: "16+" },
+      { id: "rap-3", titulo: "A Vida é Desafio", artista: "Racionais MC's", album: "Nada Como um Dia Após o Outro Dia", duracaoSegundos: 432, nota: "9.7", classificacao: "14+" },
+      { id: "rap-4", titulo: "Lose Yourself", artista: "Eminem", album: "8 Mile", duracaoSegundos: 326, nota: "9.7", classificacao: "16+" },
+      { id: "rap-5", titulo: "AmarElo", artista: "Emicida", album: "AmarElo", duracaoSegundos: 318, nota: "9.4", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "HIP HOP",
+    cor: "#A855F7",
+    corB: "#00B0FF",
+    subgeneros: ["West Coast", "Trap", "East Coast"],
+    musicas: [
+      { id: "hh-1", titulo: "HUMBLE.", artista: "Kendrick Lamar", album: "DAMN.", duracaoSegundos: 177, nota: "9.4", classificacao: "16+" },
+      { id: "hh-2", titulo: "Still D.R.E.", artista: "Dr. Dre ft. Snoop Dogg", album: "2001", duracaoSegundos: 270, nota: "9.6", classificacao: "16+" },
+      { id: "hh-3", titulo: "SICKO MODE", artista: "Travis Scott", album: "ASTROWORLD", duracaoSegundos: 312, nota: "9.2", classificacao: "16+" },
+      { id: "hh-4", titulo: "N.Y. State of Mind", artista: "Nas", album: "Illmatic", duracaoSegundos: 294, nota: "9.5", classificacao: "16+" },
+      { id: "hh-5", titulo: "God's Plan", artista: "Drake", album: "Scorpion", duracaoSegundos: 198, nota: "9.1", classificacao: "14+" },
+    ],
+  },
+  {
+    genero: "METAL",
+    cor: "#EF4444",
+    corB: "#7F1D1D",
+    subgeneros: ["Heavy Metal", "Thrash Metal", "Nu Metal"],
+    musicas: [
+      { id: "met-1", titulo: "Enter Sandman", artista: "Metallica", album: "Metallica", duracaoSegundos: 331, nota: "9.6", classificacao: "12+" },
+      { id: "met-2", titulo: "The Trooper", artista: "Iron Maiden", album: "Piece of Mind", duracaoSegundos: 252, nota: "9.5", classificacao: "12+" },
+      { id: "met-3", titulo: "Chop Suey!", artista: "System Of A Down", album: "Toxicity", duracaoSegundos: 210, nota: "9.6", classificacao: "14+" },
+      { id: "met-4", titulo: "Paranoid", artista: "Black Sabbath", album: "Paranoid", duracaoSegundos: 168, nota: "9.5", classificacao: "12+" },
+      { id: "met-5", titulo: "Master of Puppets", artista: "Metallica", album: "Master of Puppets", duracaoSegundos: 515, nota: "9.8", classificacao: "14+" },
+    ],
+  },
+  {
+    genero: "FUNK",
+    cor: "#EC4899",
+    corB: "#F97316",
+    subgeneros: ["Funk Carioca", "Funk Melody", "Mandelão"],
+    musicas: [
+      { id: "fnk-1", titulo: "Baile de Favela", artista: "MC João", album: "Baile de Favela", duracaoSegundos: 168, nota: "9.0", classificacao: "16+" },
+      { id: "fnk-2", titulo: "Bum Bum Tam Tam", artista: "MC Fioti", album: "Bum Bum Tam Tam", duracaoSegundos: 170, nota: "9.1", classificacao: "14+" },
+      { id: "fnk-3", titulo: "Rap da Felicidade", artista: "Cidinho & Doca", album: "Eu Só Quero É Ser Feliz", duracaoSegundos: 245, nota: "9.5", classificacao: "Livre" },
+      { id: "fnk-4", titulo: "Glamurosa", artista: "MC Marcinho", album: "Falando com as Estrelas", duracaoSegundos: 221, nota: "9.4", classificacao: "Livre" },
+      { id: "fnk-5", titulo: "Cerol na Mão", artista: "Bonde do Tigrão", album: "Bonde do Tigrão", duracaoSegundos: 194, nota: "8.9", classificacao: "14+" },
+    ],
+  },
+  {
+    genero: "CLÁSSICA",
+    cor: "#38BDF8",
+    corB: "#6366F1",
+    subgeneros: ["Romantismo", "Barroco", "Piano Solo"],
+    musicas: [
+      { id: "cls-1", titulo: "Nocturne Op. 9 No. 2", artista: "Frédéric Chopin", album: "Nocturnes", duracaoSegundos: 273, nota: "9.7", classificacao: "Livre" },
+      { id: "cls-2", titulo: "Moonlight Sonata", artista: "Ludwig van Beethoven", album: "Piano Sonatas", duracaoSegundos: 345, nota: "9.8", classificacao: "Livre" },
+      { id: "cls-3", titulo: "Clair de Lune", artista: "Claude Debussy", album: "Suite Bergamasque", duracaoSegundos: 302, nota: "9.6", classificacao: "Livre" },
+      { id: "cls-4", titulo: "As Quatro Estações: Primavera", artista: "Antonio Vivaldi", album: "Le Quattro Stagioni", duracaoSegundos: 215, nota: "9.5", classificacao: "Livre" },
+      { id: "cls-5", titulo: "Swan Lake Theme", artista: "Pyotr Ilyich Tchaikovsky", album: "Swan Lake", duracaoSegundos: 189, nota: "9.4", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "MPB",
+    cor: "#10B981",
+    corB: "#0EA5E9",
+    subgeneros: ["Bossa Nova", "Tropicália", "MPB Clássica"],
+    musicas: [
+      { id: "mpb-1", titulo: "Construção", artista: "Chico Buarque", album: "Construção", duracaoSegundos: 384, nota: "9.8", classificacao: "Livre" },
+      { id: "mpb-2", titulo: "Águas de Março", artista: "Elis Regina & Tom Jobim", album: "Elis & Tom", duracaoSegundos: 213, nota: "9.9", classificacao: "Livre" },
+      { id: "mpb-3", titulo: "Oceano", artista: "Djavan", album: "Djavan", duracaoSegundos: 296, nota: "9.6", classificacao: "Livre" },
+      { id: "mpb-4", titulo: "Sozinho", artista: "Caetano Veloso", album: "Prenda Minha", duracaoSegundos: 192, nota: "9.3", classificacao: "Livre" },
+      { id: "mpb-5", titulo: "Aquarela do Brasil", artista: "Gal Costa", album: "Aquarela do Brasil", duracaoSegundos: 248, nota: "9.4", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "ELETRÔNICA",
+    cor: "#06B6D4",
+    corB: "#8B5CF6",
+    subgeneros: ["House", "French House", "EDM"],
+    musicas: [
+      { id: "ele-1", titulo: "One More Time", artista: "Daft Punk", album: "Discovery", duracaoSegundos: 320, nota: "9.6", classificacao: "Livre" },
+      { id: "ele-2", titulo: "Levels", artista: "Avicii", album: "Levels", duracaoSegundos: 199, nota: "9.5", classificacao: "Livre" },
+      { id: "ele-3", titulo: "Titanium", artista: "David Guetta ft. Sia", album: "Nothing but the Beat", duracaoSegundos: 245, nota: "9.3", classificacao: "Livre" },
+      { id: "ele-4", titulo: "Hear Me Now", artista: "Alok & Bruno Martini", album: "Hear Me Now", duracaoSegundos: 194, nota: "9.2", classificacao: "Livre" },
+      { id: "ele-5", titulo: "Strobe", artista: "deadmau5", album: "For Lack of a Better Name", duracaoSegundos: 407, nota: "9.6", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "POP",
+    cor: "#F43F5E",
+    corB: "#F59E0B",
+    subgeneros: ["Synth-Pop", "Dance Pop", "Pop Internacional"],
+    musicas: [
+      { id: "pop-1", titulo: "Blinding Lights", artista: "The Weeknd", album: "After Hours", duracaoSegundos: 200, nota: "9.6", classificacao: "Livre" },
+      { id: "pop-2", titulo: "Billie Jean", artista: "Michael Jackson", album: "Thriller", duracaoSegundos: 294, nota: "9.9", classificacao: "Livre" },
+      { id: "pop-3", titulo: "Levitating", artista: "Dua Lipa", album: "Future Nostalgia", duracaoSegundos: 203, nota: "9.2", classificacao: "Livre" },
+      { id: "pop-4", titulo: "Uptown Funk", artista: "Mark Ronson ft. Bruno Mars", album: "Uptown Special", duracaoSegundos: 269, nota: "9.4", classificacao: "Livre" },
+      { id: "pop-5", titulo: "As It Was", artista: "Harry Styles", album: "Harry's House", duracaoSegundos: 167, nota: "9.1", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "SERTANEJO",
+    cor: "#D97706",
+    corB: "#B45309",
+    subgeneros: ["Sertanejo Raiz", "Universitário", "Modão"],
+    musicas: [
+      { id: "ser-1", titulo: "Evidências", artista: "Chitãozinho & Xororó", album: "Cowboy do Asfalto", duracaoSegundos: 279, nota: "9.9", classificacao: "Livre" },
+      { id: "ser-2", titulo: "Infiel", artista: "Marília Mendonça", album: "Marília Mendonça Ao Vivo", duracaoSegundos: 204, nota: "9.5", classificacao: "12+" },
+      { id: "ser-3", titulo: "Dormi na Praça", artista: "Bruno & Marrone", album: "Acústico Ao Vivo", duracaoSegundos: 215, nota: "9.4", classificacao: "Livre" },
+      { id: "ser-4", titulo: "Pode Chorar", artista: "Jorge & Mateus", album: "Ao Vivo em Goiânia", duracaoSegundos: 185, nota: "9.2", classificacao: "Livre" },
+      { id: "ser-5", titulo: "Boate Azul", artista: "Bruno & Marrone", album: "Acústico", duracaoSegundos: 212, nota: "9.6", classificacao: "12+" },
+    ],
+  },
+  {
+    genero: "JAZZ",
+    cor: "#6366F1",
+    corB: "#0EA5E9",
+    subgeneros: ["Hard Bop", "Cool Jazz", "Modal Jazz"],
+    musicas: [
+      { id: "jaz-1", titulo: "Blue Train", artista: "John Coltrane", album: "Blue Train", duracaoSegundos: 342, nota: "9.7", classificacao: "Livre" },
+      { id: "jaz-2", titulo: "So What", artista: "Miles Davis", album: "Kind of Blue", duracaoSegundos: 562, nota: "9.8", classificacao: "Livre" },
+      { id: "jaz-3", titulo: "Take Five", artista: "Dave Brubeck", album: "Time Out", duracaoSegundos: 324, nota: "9.7", classificacao: "Livre" },
+      { id: "jaz-4", titulo: "Fly Me to the Moon", artista: "Frank Sinatra", album: "It Might as Well Be Swing", duracaoSegundos: 147, nota: "9.5", classificacao: "Livre" },
+      { id: "jaz-5", titulo: "Autumn Leaves", artista: "Chet Baker", album: "Chet in Paris", duracaoSegundos: 281, nota: "9.4", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "SAMBA",
+    cor: "#EAB308",
+    corB: "#16A34A",
+    subgeneros: ["Pagode", "Samba de Raiz", "Partido Alto"],
+    musicas: [
+      { id: "sam-1", titulo: "Deixa a Vida Me Levar", artista: "Zeca Pagodinho", album: "Deixa a Vida Me Levar", duracaoSegundos: 277, nota: "9.7", classificacao: "Livre" },
+      { id: "sam-2", titulo: "O Show Tem Que Continuar", artista: "Fundo de Quintal", album: "O Mapa da Mina", duracaoSegundos: 243, nota: "9.6", classificacao: "Livre" },
+      { id: "sam-3", titulo: "Trem das Onze", artista: "Adoniran Barbosa", album: "Adoniran Barbosa", duracaoSegundos: 164, nota: "9.6", classificacao: "Livre" },
+      { id: "sam-4", titulo: "Tá Escrito", artista: "Grupo Revelação", album: "360° Ao Vivo", duracaoSegundos: 234, nota: "9.5", classificacao: "Livre" },
+      { id: "sam-5", titulo: "Cheia de Manias", artista: "Raça Negra", album: "Raça Negra Vol. 3", duracaoSegundos: 208, nota: "9.6", classificacao: "Livre" },
+    ],
+  },
+  {
+    genero: "FORRÓ",
+    cor: "#F97316",
+    corB: "#EF4444",
+    subgeneros: ["Baião", "Xote", "Forró Pé-de-Serra"],
+    musicas: [
+      { id: "for-1", titulo: "Xote das Meninas", artista: "Luiz Gonzaga", album: "O Rei do Baião", duracaoSegundos: 214, nota: "9.7", classificacao: "Livre" },
+      { id: "for-2", titulo: "Asa Branca", artista: "Luiz Gonzaga", album: "Asa Branca", duracaoSegundos: 198, nota: "9.9", classificacao: "Livre" },
+      { id: "for-3", titulo: "Esperando na Janela", artista: "Gilberto Gil", album: "Eu Tu Eles", duracaoSegundos: 256, nota: "9.5", classificacao: "Livre" },
+      { id: "for-4", titulo: "Xote da Alegria", artista: "Falamansa", album: "Deixa Entrar", duracaoSegundos: 237, nota: "9.3", classificacao: "Livre" },
+      { id: "for-5", titulo: "Anunciação", artista: "Alceu Valença", album: "Anjo Avesso", duracaoSegundos: 229, nota: "9.7", classificacao: "Livre" },
+    ],
+  },
+];
+
+const formatDuration = (sec) => {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 };
 
-export const TRACK_OPTIONS_MOCK = [
-  {
-    numero: 1,
-    id: "trk-rock-01",
-    artista: "Charlie Brown Jr.",
-    titulo: "Tamo Aí na Atividade",
-    album: "Tamo Aí na Atividade",
-    duracao: "03:38",
-    votos: 18,
-    maisVotada: true,
-  },
-  {
-    numero: 2,
-    id: "trk-rock-02",
-    artista: "Legião Urbana",
-    titulo: "Tempo Perdido",
-    album: "Dois",
-    duracao: "05:02",
-    votos: 14,
-    maisVotada: false,
-  },
-  {
-    numero: 3,
-    id: "trk-rock-03",
-    artista: "Linkin Park",
-    titulo: "In The End",
-    album: "Hybrid Theory",
-    duracao: "03:36",
-    votos: 11,
-    maisVotada: false,
-  },
-  {
-    numero: 4,
-    id: "trk-rock-04",
-    artista: "Red Hot Chili Peppers",
-    titulo: "Californication",
-    album: "Californication",
-    duracao: "05:29",
-    votos: 7,
-    maisVotada: false,
-  },
-];
+export function buildTrackObject(genreEntry, rawTrack, tempoAtualSegundos = 0) {
+  return {
+    id: rawTrack.id,
+    titulo: rawTrack.titulo,
+    artista: rawTrack.artista,
+    album: rawTrack.album,
+    capaUrl: createCoverArt(genreEntry.genero, genreEntry.cor, genreEntry.corB),
+    classificacao: rawTrack.classificacao,
+    notaClassificacao: rawTrack.nota,
+    duracaoSegundos: rawTrack.duracaoSegundos,
+    duracao: formatDuration(rawTrack.duracaoSegundos),
+    tempoAtualSegundos,
+    generoPrincipal: genreEntry.genero,
+    corGenero: genreEntry.cor,
+    subgeneros: genreEntry.subgeneros,
+  };
+}
 
+export function getGenreEntry(genreName) {
+  return (
+    GENRES_CATALOG.find((g) => g.genero === genreName) || GENRES_CATALOG[0]
+  );
+}
+
+/**
+ * Monta as 4 opções numeradas do gênero atual, excluindo sempre a música que está tocando.
+ */
+export function buildTrackOptionsForGenre(genreName, playingTrackId, votesMap = {}) {
+  const entry = getGenreEntry(genreName);
+  return entry.musicas
+    .filter((m) => m.id !== playingTrackId)
+    .slice(0, 4)
+    .map((m, idx) => ({
+      ...buildTrackObject(entry, m, 0),
+      numero: idx + 1,
+      votos: votesMap[m.id] ?? 0,
+    }));
+}
+
+/**
+ * Gera os 2 blocos de 7 gêneros para a Tela 2 (opção 8 alterna entre blocos sem repetir).
+ */
+export function buildGenreSelectionPage(page = 0, genreVotesMap = {}) {
+  const totalPages = Math.ceil(GENRES_CATALOG.length / 7);
+  const normalizedPage = ((page % totalPages) + totalPages) % totalPages;
+  const slice = GENRES_CATALOG.slice(normalizedPage * 7, normalizedPage * 7 + 7);
+
+  return slice.map((entry, idx) => {
+    const destaque = entry.musicas[0];
+    return {
+      numero: idx + 1,
+      id: destaque.id,
+      genero: entry.genero,
+      cor: entry.cor,
+      musica: destaque.titulo,
+      artista: destaque.artista,
+      album: destaque.album,
+      votos: genreVotesMap[entry.genero] ?? (idx + 1) * 3,
+      capaUrl: createCoverArt(entry.genero, entry.cor, entry.corB),
+    };
+  });
+}
+
+// Exports padrão para compatibilidade inicial
+const rockEntry = GENRES_CATALOG[0];
+export const NOW_PLAYING_MOCK = buildTrackObject(rockEntry, rockEntry.musicas[0], 104);
+export const TRACK_OPTIONS_MOCK = buildTrackOptionsForGenre("ROCK", NOW_PLAYING_MOCK.id);
 export const GENRE_SELECTION_SETS = [
-  [
-    {
-      numero: 1,
-      genero: "REGGAE",
-      cor: "#22C55E",
-      musica: "Is This Love",
-      artista: "Bob Marley & The Wailers",
-      votos: 24,
-      capaUrl: createCoverArt("REGGAE", "#16A34A", "#EAB308"),
-    },
-    {
-      numero: 2,
-      genero: "RAP",
-      cor: "#F59E0B",
-      musica: "Negro Drama",
-      artista: "Racionais MC's",
-      votos: 31,
-      capaUrl: createCoverArt("RAP", "#F59E0B", "#EF4444"),
-    },
-    {
-      numero: 3,
-      genero: "HIP HOP",
-      cor: "#A855F7",
-      musica: "HUMBLE.",
-      artista: "Kendrick Lamar",
-      votos: 27,
-      capaUrl: createCoverArt("HIP HOP", "#9333EA", "#00B0FF"),
-    },
-    {
-      numero: 4,
-      genero: "ROCK",
-      cor: "#00B0FF",
-      musica: "Tamo Aí na Atividade",
-      artista: "Charlie Brown Jr.",
-      votos: 39,
-      capaUrl: createCoverArt("ROCK", "#00B0FF", "#2563EB"),
-    },
-    {
-      numero: 5,
-      genero: "METAL",
-      cor: "#EF4444",
-      musica: "Enter Sandman",
-      artista: "Metallica",
-      votos: 22,
-      capaUrl: createCoverArt("METAL", "#DC2626", "#1E293B"),
-    },
-    {
-      numero: 6,
-      genero: "FUNK",
-      cor: "#EC4899",
-      musica: "Baile de Favela",
-      artista: "MC João",
-      votos: 29,
-      capaUrl: createCoverArt("FUNK", "#EC4899", "#F97316"),
-    },
-    {
-      numero: 7,
-      genero: "CLÁSSICA",
-      cor: "#38BDF8",
-      musica: "Nocturne Op. 9 No. 2",
-      artista: "Frédéric Chopin",
-      votos: 15,
-      capaUrl: createCoverArt("CLÁSSICA", "#38BDF8", "#6366F1"),
-    },
-  ],
-  [
-    {
-      numero: 1,
-      genero: "MPB",
-      cor: "#10B981",
-      musica: "Construção",
-      artista: "Chico Buarque",
-      votos: 21,
-      capaUrl: createCoverArt("MPB", "#10B981", "#0EA5E9"),
-    },
-    {
-      numero: 2,
-      genero: "ELETRÔNICA",
-      cor: "#06B6D4",
-      musica: "One More Time",
-      artista: "Daft Punk",
-      votos: 33,
-      capaUrl: createCoverArt("ELETRÔNICA", "#06B6D4", "#8B5CF6"),
-    },
-    {
-      numero: 3,
-      genero: "POP",
-      cor: "#F43F5E",
-      musica: "Blinding Lights",
-      artista: "The Weeknd",
-      votos: 36,
-      capaUrl: createCoverArt("POP", "#F43F5E", "#F59E0B"),
-    },
-    {
-      numero: 4,
-      genero: "SERTANEJO",
-      cor: "#D97706",
-      musica: "Evidências",
-      artista: "Chitãozinho & Xororó",
-      votos: 42,
-      capaUrl: createCoverArt("SERTANEJO", "#D97706", "#B45309"),
-    },
-    {
-      numero: 5,
-      genero: "JAZZ",
-      cor: "#6366F1",
-      musica: "Blue Train",
-      artista: "John Coltrane",
-      votos: 19,
-      capaUrl: createCoverArt("JAZZ", "#6366F1", "#0EA5E9"),
-    },
-    {
-      numero: 6,
-      genero: "SAMBA",
-      cor: "#EAB308",
-      musica: "Deixa a Vida Me Levar",
-      artista: "Zeca Pagodinho",
-      votos: 28,
-      capaUrl: createCoverArt("SAMBA", "#EAB308", "#16A34A"),
-    },
-    {
-      numero: 7,
-      genero: "FORRÓ",
-      cor: "#F97316",
-      musica: "Xote das Meninas",
-      artista: "Luiz Gonzaga",
-      votos: 26,
-      capaUrl: createCoverArt("FORRÓ", "#F97316", "#EF4444"),
-    },
-  ],
+  buildGenreSelectionPage(0),
+  buildGenreSelectionPage(1),
 ];
-
 export const VOTE_RESULT_MOCK = {
   generoEscolhido: "REGGAE",
   corGenero: "#22C55E",
   musicaEscolhida: "Is This Love",
   artista: "Bob Marley & The Wailers",
-  album: "Kaya",
   votosVencedor: 24,
   totalVotos: 86,
-  capaUrl: createCoverArt("REGGAE", "#16A34A", "#EAB308"),
+  capaUrl: createCoverArt("REGGAE", "#22C55E", "#EAB308"),
 };

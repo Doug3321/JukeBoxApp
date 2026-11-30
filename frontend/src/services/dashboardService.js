@@ -6,7 +6,7 @@ import { BaseService } from "./BaseService";
 import mock from "./mock/dashboardMock.json";
 
 let mockAtivo =
-  typeof window !== "undefined" && localStorage.getItem("jukebox_usar_mock") === "true";
+  typeof window !== "undefined" ? localStorage.getItem("jukebox_usar_mock") !== "false" : true;
 
 const dadosVazios = {
   resumo: {

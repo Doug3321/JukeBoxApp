@@ -1,24 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtSegundos } from "../customs/utils/formatters";
 
-const TEMPO_VOTACAO_SEGUNDOS = 60;
+const TEMPO_VOTACAO_SEGUNDOS = 30;
 const TEMPO_EXIBICAO_VOTOS_MS = 5000;
 
 /**
  * TELA 2 — Seleção de Música para Mudança de Gênero (sem rolagem).
  * - Exibe 7 músicas representantes de gêneros sorteados (1..7) + 8 (Mais Gêneros).
- * - Contagem regressiva de 01:00 para escolha do novo gênero.
- * - Clicar em "8 - Mais Gêneros" atualiza a lista e reinicia o contador para 01:00.
+ * - Contagem regressiva de 00:30 para escolha do novo gênero.
+ * - Se o número de votos igualar o número de usuários conectados, pula o timer imediatamente.
+ * - Clicar em "8 - Mais Gêneros" atualiza a lista e reinicia o contador para 00:30.
  * - Ao fim da contagem, exibe os votos por 5 segundos (sem contador desses 5s)
  *   e avança automaticamente para a Tela 3 (Resultado da Votação).
  */
 export default function GenreSelectionView({
   generosExibidos,
-  onSelecionarGenero,
+  todosVotaram = false,
+  onVotarGenero,
+  onEncerrarVotacao,
   onMaisGeneros,
+  acelerarSinal = 0,
 }) {
   const [tempoRestante, setTempoRestante] = useState(TEMPO_VOTACAO_SEGUNDOS);
   const [exibindoVotos, setExibindoVotos] = useState(false);
+  const vencedorFixadoRef = useRef(null);
 
   const generoVencedor = useMemo(() => {
     if (!generosExibidos.length) return null;
@@ -27,11 +32,26 @@ export default function GenreSelectionView({
     );
   }, [generosExibidos]);
 
-  // Cronômetro regressivo de 1 minuto
+  // Se todos os usuários conectados já votaram, pula o timer imediatamente
+  useEffect(() => {
+    if (todosVotaram && !exibindoVotos) {
+      setTempoRestante(0);
+    }
+  }, [todosVotaram, exibindoVotos]);
+
+  // Atalho de teste (mock): acelera o cronômetro para 3 segundos restantes
+  useEffect(() => {
+    if (acelerarSinal > 0 && !exibindoVotos) {
+      setTempoRestante(3);
+    }
+  }, [acelerarSinal, exibindoVotos]);
+
+  // Cronômetro regressivo de 30 segundos
   useEffect(() => {
     if (exibindoVotos) return undefined;
 
     if (tempoRestante <= 0) {
+      vencedorFixadoRef.current = generoVencedor;
       setExibindoVotos(true);
       return undefined;
     }
@@ -41,23 +61,27 @@ export default function GenreSelectionView({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [tempoRestante, exibindoVotos]);
+  }, [tempoRestante, exibindoVotos, generoVencedor]);
 
   // Após encerrar a contagem, exibe os votos por 5 segundos e vai para a Tela 3
   useEffect(() => {
-    if (!exibindoVotos || !generoVencedor) return undefined;
+    if (!exibindoVotos) return undefined;
+
+    const vencedor = vencedorFixadoRef.current || generoVencedor;
+    if (!vencedor) return undefined;
 
     const timeout = setTimeout(() => {
-      onSelecionarGenero(generoVencedor);
+      onEncerrarVotacao(vencedor);
     }, TEMPO_EXIBICAO_VOTOS_MS);
 
     return () => clearTimeout(timeout);
-  }, [exibindoVotos, generoVencedor, onSelecionarGenero]);
+  }, [exibindoVotos, generoVencedor, onEncerrarVotacao]);
 
   const handleMaisGeneros = () => {
-    onMaisGeneros();
+    vencedorFixadoRef.current = null;
     setExibindoVotos(false);
     setTempoRestante(TEMPO_VOTACAO_SEGUNDOS);
+    onMaisGeneros();
   };
 
   const progressoTimer = Math.round((tempoRestante / TEMPO_VOTACAO_SEGUNDOS) * 100);
@@ -77,7 +101,7 @@ export default function GenreSelectionView({
           </div>
         </div>
 
-        {/* Cronômetro de 1 minuto da votação */}
+        {/* Cronômetro de 30 segundos da votação */}
         <div
           className={`jk-timer-box ${tempoCritico ? "is-urgent" : ""} ${
             exibindoVotos ? "is-done" : ""
@@ -119,7 +143,8 @@ export default function GenreSelectionView({
                 type="button"
                 className={`jk-key-card jk-genre-card ${isVencedor ? "is-winner" : ""}`}
                 style={{ "--key-accent": item.cor }}
-                onClick={() => onSelecionarGenero(item)}
+                disabled={exibindoVotos}
+                onClick={() => onVotarGenero && onVotarGenero(item)}
                 data-cy={`genre-option-${item.numero}`}
               >
                 <span className="jk-key-num">{item.numero}</span>
