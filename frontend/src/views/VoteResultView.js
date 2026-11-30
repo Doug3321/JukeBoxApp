@@ -1,11 +1,24 @@
+import { useEffect } from "react";
+
+const TEMPO_EXIBICAO_RESULTADO_MS = 7000;
+
 /**
- * TELA 3 — Resultado da Votação.
- * Exibe a música vencedora e o gênero escolhido, avisando que a JukeBox
- * passará a exibir músicas daquele gênero antes de retornar à Tela 1.
+ * TELA 3 — Resultado da Votação (sem rolagem).
+ * Exibe a música vencedora, o gênero escolhido e o aviso de que a JukeBox
+ * passará a exibir músicas daquele gênero. Retorna automaticamente para
+ * a Tela 1 após 7 segundos (sem exibir contador).
  */
 export default function VoteResultView({ resultado, onVoltarPlayer }) {
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      onVoltarPlayer();
+    }, TEMPO_EXIBICAO_RESULTADO_MS);
+
+    return () => clearTimeout(timeout);
+  }, [onVoltarPlayer]);
+
   return (
-    <div className="jk-screen jk-screen-center" data-cy="screen-vote-result">
+    <div className="jk-screen jk-screen-result" data-cy="screen-vote-result">
       <section
         className="jk-result-card"
         style={{ "--result-accent": resultado.corGenero || "#00E676" }}
@@ -31,10 +44,10 @@ export default function VoteResultView({ resultado, onVoltarPlayer }) {
 
         <div className="jk-result-notice">
           <p>
-            A música <strong>{resultado.musicaEscolhida}</strong> venceu a votação!
+            A música <strong>{resultado.musicaEscolhida}</strong> foi escolhida na votação!
           </p>
           <p>
-            A partir de agora, a JukeBox vai exibir e tocar músicas do gênero{" "}
+            A partir de agora, a JukeBox vai exibir músicas do gênero{" "}
             <strong className="jk-result-highlight">{resultado.generoEscolhido}</strong>.
           </p>
         </div>
@@ -44,15 +57,6 @@ export default function VoteResultView({ resultado, onVoltarPlayer }) {
           <span>•</span>
           <span>📊 {resultado.totalVotos} votos totais na rodada</span>
         </div>
-
-        <button
-          type="button"
-          className="jk-primary-btn"
-          onClick={onVoltarPlayer}
-          data-cy="return-to-player"
-        >
-          ▶ Voltar para o Player (Tela 1)
-        </button>
       </section>
     </div>
   );

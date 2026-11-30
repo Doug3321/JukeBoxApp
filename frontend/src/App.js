@@ -39,6 +39,10 @@ export default function App() {
     setTelaAtual("result");
   }, []);
 
+  const handleVoltarPlayer = useCallback(() => {
+    setTelaAtual("player");
+  }, []);
+
   const handleMaisGeneros = () => {
     setPaginaGeneros((p) => (p + 1) % GENRE_SELECTION_SETS.length);
   };
@@ -103,7 +107,7 @@ export default function App() {
       {telaAtual === "result" && (
         <VoteResultView
           resultado={resultadoVotacao}
-          onVoltarPlayer={() => setTelaAtual("player")}
+          onVoltarPlayer={handleVoltarPlayer}
         />
       )}
 
