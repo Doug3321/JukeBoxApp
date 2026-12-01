@@ -7,14 +7,15 @@ import { fmtSegundos } from "../customs/utils/formatters";
  *   gênero principal em destaque (subgêneros quase invisíveis), título, artista,
  *   álbum, classificação e barra de progresso/duração.
  * - Parte inferior: opções numeradas 1..4 (excluindo a música atual e sem contagem de votos),
- *   5 (Próxima música) e 6 (Mudar Gênero -> Tela 2).
+ *   5 (Mais Músicas do Gênero) e 6 (Mudar Gênero -> Tela 2).
  * - Rodapé: opção para acessar configurações de ADM (login -> Tela 4).
  */
 export default function PlayerView({
   musicaAtual,
+  proximaMusicaDefinida = null,
   opcoesMusicas,
   onVotarMusica,
-  onProximaMusica,
+  onVotarMaisMusicas,
   onIrParaGeneros,
   onAbrirLoginAdm,
 }) {
@@ -110,7 +111,7 @@ export default function PlayerView({
         </div>
       </section>
 
-      {/* PARTE DE BAIXO — Opções 1..4 (sem contagem de votos) + 5 Próxima + 6 Mudar Gênero */}
+      {/* PARTE DE BAIXO — Opções 1..4 (sem contagem de votos) + 5 Mais Músicas do Gênero + 6 Mudar Gênero */}
       <section className="jk-panel jk-panel-compact">
         <div className="jk-panel-header jk-panel-header-compact">
           <h2>
@@ -119,26 +120,30 @@ export default function PlayerView({
         </div>
 
         <div className="jk-options-grid jk-options-grid-compact">
-          {opcoesFiltradas.map((item, idx) => (
-            <OptionKeyCard
-              key={item.id}
-              numero={idx + 1}
-              titulo={`${item.artista} — ${item.titulo}`}
-              subtitulo={`Álbum: ${item.album} · ${item.duracao}`}
-              variante="default"
-              onClick={() => onVotarMusica && onVotarMusica(item)}
-              dataCy={`track-option-${idx + 1}`}
-            />
-          ))}
+          {opcoesFiltradas.map((item, idx) => {
+            const isCampea = proximaMusicaDefinida?.id === item.id;
+            return (
+              <OptionKeyCard
+                key={item.id}
+                numero={idx + 1}
+                titulo={`${item.artista} — ${item.titulo}`}
+                subtitulo={`Álbum: ${item.album} · ${item.duracao}`}
+                badge={isCampea ? "Próxima" : undefined}
+                variante={isCampea ? "highlight" : "default"}
+                onClick={() => onVotarMusica && onVotarMusica(item)}
+                dataCy={`track-option-${idx + 1}`}
+              />
+            );
+          })}
 
           <OptionKeyCard
             numero={5}
-            titulo="Próxima Música"
-            subtitulo="Pula para a música mais votada da lista"
+            titulo="Mais Músicas do Gênero"
+            subtitulo="Atualiza a lista com novas músicas deste gênero"
             variante="action-next"
-            meta="⏭ Pular"
-            onClick={onProximaMusica}
-            dataCy="option-next-track"
+            meta="🔄 Mais"
+            onClick={onVotarMaisMusicas}
+            dataCy="option-more-genre-tracks"
           />
 
           <OptionKeyCard

@@ -40,6 +40,10 @@ export const GENRES_CATALOG = [
       { id: "rock-3", titulo: "Tempo Perdido", artista: "Legião Urbana", album: "Dois", duracaoSegundos: 302, nota: "9.7", classificacao: "Livre" },
       { id: "rock-4", titulo: "In The End", artista: "Linkin Park", album: "Hybrid Theory", duracaoSegundos: 216, nota: "9.6", classificacao: "12+" },
       { id: "rock-5", titulo: "Californication", artista: "Red Hot Chili Peppers", album: "Californication", duracaoSegundos: 329, nota: "9.3", classificacao: "14+" },
+      { id: "rock-6", titulo: "Smells Like Teen Spirit", artista: "Nirvana", album: "Nevermind", duracaoSegundos: 301, nota: "9.8", classificacao: "12+" },
+      { id: "rock-7", titulo: "Bohemian Rhapsody", artista: "Queen", album: "A Night at the Opera", duracaoSegundos: 354, nota: "9.9", classificacao: "Livre" },
+      { id: "rock-8", titulo: "Sweet Child O' Mine", artista: "Guns N' Roses", album: "Appetite for Destruction", duracaoSegundos: 356, nota: "9.7", classificacao: "Livre" },
+      { id: "rock-9", titulo: "Pais e Filhos", artista: "Legião Urbana", album: "As Quatro Estações", duracaoSegundos: 308, nota: "9.6", classificacao: "Livre" },
     ],
   },
   {
@@ -246,16 +250,27 @@ export function getGenreEntry(genreName) {
 /**
  * Monta as 4 opções numeradas do gênero atual, excluindo sempre a música que está tocando.
  */
-export function buildTrackOptionsForGenre(genreName, playingTrackId, votesMap = {}) {
+export function buildTrackOptionsForGenre(
+  genreName,
+  playingTrackId,
+  votesMap = {},
+  offset = 0
+) {
   const entry = getGenreEntry(genreName);
-  return entry.musicas
-    .filter((m) => m.id !== playingTrackId)
-    .slice(0, 4)
-    .map((m, idx) => ({
-      ...buildTrackObject(entry, m, 0),
-      numero: idx + 1,
-      votos: votesMap[m.id] ?? 0,
-    }));
+  const disponiveis = entry.musicas.filter((m) => m.id !== playingTrackId);
+  if (!disponiveis.length) return [];
+
+  const inicio = (offset * 4) % disponiveis.length;
+  const selecionadas = [];
+  for (let i = 0; i < Math.min(4, disponiveis.length); i += 1) {
+    selecionadas.push(disponiveis[(inicio + i) % disponiveis.length]);
+  }
+
+  return selecionadas.map((m, idx) => ({
+    ...buildTrackObject(entry, m, 0),
+    numero: idx + 1,
+    votos: votesMap[m.id] ?? 0,
+  }));
 }
 
 /**

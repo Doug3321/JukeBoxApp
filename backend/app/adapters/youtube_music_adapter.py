@@ -4,12 +4,77 @@ Responsabilidade (Padrão Adapter + SRP):
 - Consultar o YouTube Music com limite rígido de resultados e cache TTL para agir rápido.
 - Traduzir o JSON retornado pelo YouTube Music para a entidade de domínio `Musica`.
 """
+from dataclasses import replace
+import re
 import time
 from typing import Any
+import unicodedata
 
 from app.adapters.music_provider_adapter import MusicProviderAdapter
 from app.core.config import settings
 from app.entities import Musica
+
+TERMOS_ALTERNATIVOS = (
+    "cover",
+    "karaoke",
+    "remix",
+    "sped up",
+    "slowed",
+    "live",
+    "ao vivo",
+    "instrumental",
+)
+
+
+def _normalizar_texto(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9\s]", " ", sem_acento.lower()).strip()
+
+
+def pontuar_candidato_youtube(musica_banco: Musica, candidato: Musica) -> int:
+    """Pontua o quão bem um candidato do YouTube Music corresponde à música do banco."""
+    score = 0
+
+    titulo_banco = _normalizar_texto(musica_banco.titulo_musica)
+    titulo_cand = _normalizar_texto(candidato.titulo_musica)
+    if titulo_banco and titulo_cand:
+        if titulo_banco == titulo_cand:
+            score += 40
+        elif titulo_banco in titulo_cand or titulo_cand in titulo_banco:
+            score += 30
+        else:
+            palavras_b = set(titulo_banco.split())
+            palavras_c = set(titulo_cand.split())
+            if palavras_b and len(palavras_b & palavras_c) / len(palavras_b) >= 0.6:
+                score += 20
+
+    artistas_banco = [_normalizar_texto(a) for a in musica_banco.artistas if a]
+    artistas_cand = [_normalizar_texto(a) for a in candidato.artistas if a]
+    if any(
+        ab and ac and (ab == ac or ab in ac or ac in ab)
+        for ab in artistas_banco
+        for ac in artistas_cand
+    ):
+        score += 35
+
+    if musica_banco.duracao_ms > 0 and candidato.duracao_ms > 0:
+        diff_seg = abs(musica_banco.duracao_ms - candidato.duracao_ms) / 1000.0
+        if diff_seg <= 5:
+            score += 15
+        elif diff_seg <= 15:
+            score += 8
+
+    album_banco = _normalizar_texto(musica_banco.nome_album)
+    album_cand = _normalizar_texto(candidato.nome_album)
+    if album_banco and album_cand and (album_banco == album_cand or album_banco in album_cand):
+        score += 10
+
+    for termo in TERMOS_ALTERNATIVOS:
+        if termo in titulo_cand and termo not in titulo_banco:
+            score -= 20
+            break
+
+    return score
 
 
 def _parse_duration_ms(item: dict[str, Any]) -> int:
@@ -157,9 +222,45 @@ class YouTubeMusicAdapter(MusicProviderAdapter):
         self,
         genero: str,
         limit: int = 8,
+        variante: int = 0,
     ) -> list[Musica]:
-        termo = f"top {genero.strip()} hits"
-        return self.buscar_musicas(query=termo, limit=limit, genero=genero.strip())
+        g = genero.strip()
+        consultas = [
+            f"top {g} hits",
+            f"best {g} classics",
+            f"popular {g} songs",
+            f"{g} greatest hits",
+        ]
+        termo = consultas[variante % len(consultas)]
+        return self.buscar_musicas(query=termo, limit=limit, genero=g)
+
+    def enriquecer_musica(self, musica: Musica) -> Musica:
+        """Resolve `video_id` e `capa_url` no YouTube Music (limit=3 + filtro por pontuação)
+        para uma música cadastrada no nosso banco de dados.
+        """
+        if musica.video_id and musica.capa_url:
+            return musica
+
+        artista_principal = musica.artistas[0] if musica.artistas else ""
+        termo = f"{musica.titulo_musica} {artista_principal}".strip()
+        if not termo:
+            return musica
+
+        candidatos = self.buscar_musicas(query=termo, limit=3)
+        if not candidatos:
+            return musica
+
+        # Escolhe o candidato com maior pontuação frente ao banco (preserva ordem em empate)
+        melhor = max(
+            candidatos,
+            key=lambda cand: pontuar_candidato_youtube(musica, cand),
+        )
+        return replace(
+            musica,
+            video_id=melhor.video_id or musica.video_id,
+            capa_url=melhor.capa_url or musica.capa_url,
+            fonte="database+youtube_music",
+        )
 
 
 _yt_adapter_instance: YouTubeMusicAdapter | None = None

@@ -26,11 +26,17 @@ export default function VoteResultView({ resultado, onVoltarPlayer }) {
         <span className="jk-result-pill">🏆 RESULTADO DA VOTAÇÃO</span>
 
         <div className="jk-result-cover-wrap">
-          <img
-            src={resultado.capaUrl}
-            alt={`Capa de ${resultado.musicaEscolhida}`}
-            className="jk-result-cover"
-          />
+          {resultado.capaUrl ? (
+            <img
+              src={resultado.capaUrl}
+              alt={`Capa de ${resultado.musicaEscolhida}`}
+              className="jk-result-cover"
+            />
+          ) : (
+            <div className="jk-result-cover jk-vinyl-label-fallback">
+              <span style={{ fontSize: 18 }}>{resultado.generoEscolhido}</span>
+            </div>
+          )}
         </div>
 
         <div className="jk-result-genre-tag" data-cy="winner-genre">

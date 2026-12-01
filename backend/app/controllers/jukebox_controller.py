@@ -6,6 +6,7 @@ from app.repositories import get_musica_repository
 from app.schemas.jukebox_schema import (
     BuscaYoutubeResponseDTO,
     JukeboxStateDTO,
+    SimularVotosRequestDTO,
     VotoGeneroRequestDTO,
 )
 from app.security.dependencies import auth_middleware
@@ -41,8 +42,11 @@ def listar_musicas_por_genero(
 
 
 @router.get("/state", response_model=JukeboxStateDTO)
-def obter_estado_jukebox(svc: JukeboxService = Depends(get_service)):
-    return svc.obter_estado()
+def obter_estado_jukebox(
+    include_genres: bool = Query(False, description="Inclui os 7 gêneros da Tela 2"),
+    svc: JukeboxService = Depends(get_service),
+):
+    return svc.obter_estado(incluir_generos=include_genres)
 
 
 @router.post("/tracks/{id_musica}/vote", response_model=JukeboxStateDTO)
@@ -54,15 +58,31 @@ def votar_musica(
     return svc.votar_musica(id_musica)
 
 
-@router.post("/player/next", response_model=JukeboxStateDTO)
-def proxima_musica(
+@router.post("/player/more-tracks/vote", response_model=JukeboxStateDTO)
+def votar_mais_musicas_do_genero(
     _user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.pular_para_mais_votada()
+    return svc.votar_mais_musicas_genero()
 
 
-@router.post("/genres/vote")
+@router.post("/player/song-ended", response_model=JukeboxStateDTO)
+def musica_atual_terminou(
+    _user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    return svc.finalizar_musica_atual()
+
+
+@router.post("/genres/open", response_model=JukeboxStateDTO)
+def abrir_tela_generos(
+    _user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    return svc.abrir_selecao_generos()
+
+
+@router.post("/genres/vote", response_model=JukeboxStateDTO)
 def votar_genero(
     payload: VotoGeneroRequestDTO,
     _user: dict = Depends(auth_middleware),
@@ -71,18 +91,32 @@ def votar_genero(
     return svc.votar_genero(payload.genero)
 
 
-@router.post("/genres/next-page")
+@router.post("/genres/next-page", response_model=JukeboxStateDTO)
 def mais_generos(
     _user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return {"generos": svc.proxima_pagina_generos()}
+    return svc.proxima_pagina_generos()
 
 
-@router.post("/genres/select", response_model=JukeboxStateDTO)
-def aplicar_genero(
-    payload: VotoGeneroRequestDTO,
+@router.post("/genres/finalize", response_model=JukeboxStateDTO)
+def finalizar_votacao_genero(
+    payload: VotoGeneroRequestDTO | None = None,
     _user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.aplicar_genero_vencedor(payload.genero)
+    genero = payload.genero if payload else None
+    return svc.finalizar_votacao_genero(genero_forcado=genero)
+
+
+@router.post("/simulate-votes", response_model=JukeboxStateDTO)
+def simular_votos(
+    payload: SimularVotosRequestDTO,
+    _user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    return svc.simular_votos(
+        tela=payload.tela,
+        quantidade=payload.quantidade,
+        alvo=payload.alvo,
+    )

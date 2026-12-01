@@ -1,17 +1,19 @@
 import { useState } from "react";
+import { authService } from "../services/authService";
 
-const ADMIN_LOGIN_TEMP = "juke3321";
-const ADMIN_PASS_TEMP = "3321";
+const FALLBACK_ADMIN_LOGIN = "juke3321";
+const FALLBACK_ADMIN_PASS = "3321";
 
 /**
  * Modal de Autenticação de Administrador.
- * Solicitado a partir da Tela 1 ("Acessar configurações de ADM")
- * para validar login e senha antes de liberar a Tela 4 (Dashboard CRUD).
+ * Valida login e senha via `POST /api/auth/login` (JWT Bearer + RBAC).
+ * Exibe sempre "Credenciais inválidas." em qualquer falha de autenticação.
  */
 export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard }) {
   const [login, setLogin] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(false);
 
   if (!aberto) return null;
 
@@ -22,18 +24,47 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
     onFechar();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (login.trim() !== ADMIN_LOGIN_TEMP || senha !== ADMIN_PASS_TEMP) {
+    const loginLimpo = login.trim();
+    if (!loginLimpo || !senha) {
       setErro("Credenciais inválidas.");
       return;
     }
 
-    setErro("");
-    setLogin("");
-    setSenha("");
-    onEntrarDashboard({ login: login.trim() });
+    setCarregando(true);
+    try {
+      const res = await authService.login(loginLimpo, senha);
+      if (res?.role !== "admin") {
+        authService.logout();
+        setErro("Credenciais inválidas.");
+        return;
+      }
+
+      setErro("");
+      setLogin("");
+      setSenha("");
+      onEntrarDashboard({ login: res.login, role: res.role });
+    } catch (err) {
+      // Se o backend respondeu (401/403/422), rejeita com mensagem genérica
+      if (err?.response) {
+        setErro("Credenciais inválidas.");
+        return;
+      }
+
+      // Fallback offline (quando o servidor backend ainda não está rodando)
+      if (loginLimpo === FALLBACK_ADMIN_LOGIN && senha === FALLBACK_ADMIN_PASS) {
+        setErro("");
+        setLogin("");
+        setSenha("");
+        onEntrarDashboard({ login: loginLimpo, role: "admin", offline: true });
+      } else {
+        setErro("Credenciais inválidas.");
+      }
+    } finally {
+      setCarregando(false);
+    }
   };
 
   return (
@@ -64,6 +95,7 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
                 if (erro) setErro("");
               }}
               autoFocus
+              disabled={carregando}
               data-cy="admin-login-input"
             />
           </div>
@@ -79,6 +111,7 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
                 setSenha(e.target.value);
                 if (erro) setErro("");
               }}
+              disabled={carregando}
               data-cy="admin-password-input"
             />
           </div>
@@ -90,8 +123,13 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
           )}
 
           <div className="modal-actions">
-            <button type="submit" className="btn-salvar" data-cy="admin-login-submit">
-              Entrar
+            <button
+              type="submit"
+              className="btn-salvar"
+              disabled={carregando}
+              data-cy="admin-login-submit"
+            >
+              {carregando ? "Entrando..." : "Entrar"}
             </button>
           </div>
         </form>

@@ -1,0 +1,82 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: jukebox-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root123}
+      MYSQL_DATABASE: ${DB_NAME:-jukebox}
+    ports:
+      - "${DB_HOST_PORT:-3307}:3306"
+    volumes:
+      # Volume Docker nomeado: persiste os dados do MySQL mesmo ao remover o contêiner
+      - mysql_data:/var/lib/mysql
+      # Carga automática do schema + músicas do Spotify na primeira inicialização
+      - ./backend/data/jukebox_backup.sql:/docker-entrypoint-initdb.d/01-jukebox.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+    networks:
+      - jukebox_net
+
+  backend:
+    image: jukebox/backend:1.0
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jukebox-backend
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE: ${DATA_SOURCE:-mysql}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-root123}
+      DB_NAME: ${DB_NAME:-jukebox}
+      JWT_SECRET: ${JWT_SECRET:-jukebox-ufrn-dca3603-super-secret-key-2026}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:-juke3321}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-3321}
+      YTMUSIC_SEARCH_LIMIT: ${YTMUSIC_SEARCH_LIMIT:-8}
+      YTMUSIC_CACHE_TTL_SECONDS: ${YTMUSIC_CACHE_TTL_SECONDS:-300}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - jukebox_net
+
+  frontend:
+    image: jukebox/frontend:1.0
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: jukebox-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - jukebox_net
+
+volumes:
+  mysql_data:
+    name: jukebox_mysql_data
+
+networks:
+  jukebox_net:
+    driver: bridge

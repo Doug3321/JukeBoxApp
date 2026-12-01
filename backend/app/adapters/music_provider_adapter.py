@@ -20,5 +20,11 @@ class MusicProviderAdapter(ABC):
         self,
         genero: str,
         limit: int = 8,
+        variante: int = 0,
     ) -> list[Musica]:
+        ...
+
+    @abstractmethod
+    def enriquecer_musica(self, musica: Musica) -> Musica:
+        """Busca `video_id` e `capa_url` (limit=1) para uma música já cadastrada no banco."""
         ...
