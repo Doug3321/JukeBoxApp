@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtSegundos } from "../customs/utils/formatters";
 
-const TEMPO_VOTACAO_SEGUNDOS = 30;
+const TEMPO_VOTACAO_SEGUNDOS = 20;
 const TEMPO_EXIBICAO_VOTOS_MS = 5000;
+
+function escolherVencedorComDesempate(lista) {
+  if (!lista?.length) return null;
+  const maiorVotos = Math.max(...lista.map((item) => item.votos || 0));
+  const empatados = lista.filter((item) => (item.votos || 0) === maiorVotos);
+  return empatados[Math.floor(Math.random() * empatados.length)];
+}
 
 /**
  * TELA 2 — Seleção de Música para Mudança de Gênero (sem rolagem).
  * - Exibe 7 músicas representantes de gêneros sorteados (1..7) + 8 (Mais Gêneros).
- * - Contagem regressiva de 00:30 para escolha do novo gênero.
+ * - Contagem regressiva de 00:20 para escolha do novo gênero.
  * - Se o número de votos igualar o número de usuários conectados, pula o timer imediatamente.
- * - Clicar em "8 - Mais Gêneros" atualiza a lista e reinicia o contador para 00:30.
+ * - Clicar em "8 - Mais Gêneros" atualiza a lista e reinicia o contador para 00:20.
  * - Ao fim da contagem, exibe os votos por 5 segundos (sem contador desses 5s)
  *   e avança automaticamente para a Tela 3 (Resultado da Votação).
  */
@@ -23,14 +30,16 @@ export default function GenreSelectionView({
 }) {
   const [tempoRestante, setTempoRestante] = useState(TEMPO_VOTACAO_SEGUNDOS);
   const [exibindoVotos, setExibindoVotos] = useState(false);
+  const [vencedorFixado, setVencedorFixado] = useState(null);
   const vencedorFixadoRef = useRef(null);
 
   const generoVencedor = useMemo(() => {
+    if (vencedorFixado) return vencedorFixado;
     if (!generosExibidos.length) return null;
     return generosExibidos.reduce((maior, atual) =>
       atual.votos > maior.votos ? atual : maior
     );
-  }, [generosExibidos]);
+  }, [generosExibidos, vencedorFixado]);
 
   // Se todos os usuários conectados já votaram, pula o timer imediatamente
   useEffect(() => {
@@ -46,12 +55,14 @@ export default function GenreSelectionView({
     }
   }, [acelerarSinal, exibindoVotos]);
 
-  // Cronômetro regressivo de 30 segundos
+  // Cronômetro regressivo de 20 segundos
   useEffect(() => {
     if (exibindoVotos) return undefined;
 
     if (tempoRestante <= 0) {
-      vencedorFixadoRef.current = generoVencedor;
+      const sorteado = escolherVencedorComDesempate(generosExibidos);
+      vencedorFixadoRef.current = sorteado;
+      setVencedorFixado(sorteado);
       setExibindoVotos(true);
       return undefined;
     }
@@ -61,7 +72,7 @@ export default function GenreSelectionView({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [tempoRestante, exibindoVotos, generoVencedor]);
+  }, [tempoRestante, exibindoVotos, generosExibidos]);
 
   // Após encerrar a contagem, exibe os votos por 5 segundos e vai para a Tela 3
   useEffect(() => {
@@ -79,6 +90,7 @@ export default function GenreSelectionView({
 
   const handleMaisGeneros = () => {
     vencedorFixadoRef.current = null;
+    setVencedorFixado(null);
     setExibindoVotos(false);
     setTempoRestante(TEMPO_VOTACAO_SEGUNDOS);
     onMaisGeneros();
@@ -101,7 +113,7 @@ export default function GenreSelectionView({
           </div>
         </div>
 
-        {/* Cronômetro de 30 segundos da votação */}
+        {/* Cronômetro de 20 segundos da votação */}
         <div
           className={`jk-timer-box ${tempoCritico ? "is-urgent" : ""} ${
             exibindoVotos ? "is-done" : ""

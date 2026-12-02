@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import YouTubeAudioPlayer from "./customs/components/YouTubeAudioPlayer";
+import { useDeviceContext } from "./customs/utils/deviceDetection";
 import { jukeboxService } from "./services/jukeboxService";
 import {
   GENRE_SELECTION_SETS,
@@ -10,14 +11,57 @@ import {
 import AdminLoginModal from "./views/AdminLoginModal";
 import DashboardView from "./views/DashboardView";
 import GenreSelectionView from "./views/GenreSelectionView";
+import MobileVoteView, { DesktopMobileOnlyNotice } from "./views/MobileVoteView";
 import PlayerView from "./views/PlayerView";
 import VoteResultView from "./views/VoteResultView";
 
 /**
- * Orquestrador principal das 4 telas da JukeBox conectado ao Back-End real
- * (FastAPI + YouTube Music Adapter + JWT Bearer) com fallback automático para Mock.
+ * Orquestrador principal das 5 telas da JukeBox:
+ * - Dispositivos móveis (ou /votar no celular): abre exclusivamente a Tela 5 (MobileVoteView).
+ * - Desktop / TV: abre as Telas 1..4 sincronizadas em tempo real via WebSocket Observer.
  */
 export default function App() {
+  const { isMobile, isVoteRoute, isPreviewParam } = useDeviceContext();
+  const [simularMobile, setSimularMobile] = useState(false);
+
+  // 1) Celular real (em qualquer rota / ou /votar): tela exclusiva mobile sem scroll
+  if (isMobile) {
+    return <MobileVoteView />;
+  }
+
+  // 2) Desktop abrindo /votar diretamente: reconhece que não é celular e mostra QR Code
+  if (isVoteRoute && !isPreviewParam && !simularMobile) {
+    return (
+      <DesktopMobileOnlyNotice
+        onVoltarTv={() => {
+          window.history.pushState({}, "", "/");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }}
+        onSimularMobile={() => setSimularMobile(true)}
+      />
+    );
+  }
+
+  // 3) Pré-visualização simulada da Tela 5 no desktop (para testes / apresentação)
+  if (isPreviewParam || simularMobile) {
+    return (
+      <MobileVoteView
+        modoSimulado
+        onSairSimulacao={() => {
+          setSimularMobile(false);
+          if (isVoteRoute || isPreviewParam) {
+            window.history.pushState({}, "", "/");
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }
+        }}
+      />
+    );
+  }
+
+  return <JukeboxTvApp onAbrirSimuladorMobile={() => setSimularMobile(true)} />;
+}
+
+function JukeboxTvApp({ onAbrirSimuladorMobile }) {
   const [telaAtual, setTelaAtual] = useState("player");
   const [loginAdmAberto, setLoginAdmAberto] = useState(false);
   const [acelerarSinal, setAcelerarSinal] = useState(0);
@@ -27,9 +71,14 @@ export default function App() {
 
   const [estado, setEstado] = useState({
     apiConectada: false,
+    telaAtiva: "player",
     usuariosConectados: 10,
+    celularesConectados: 0,
+    rodadaPlayerId: 1,
+    rodadaGeneroId: 1,
     totalVotosMusicas: 0,
     votosMaisMusicas: 0,
+    votosMudarGenero: 0,
     totalVotosRodadaPlayer: 0,
     totalVotosGeneros: 0,
     todosVotaramGenero: false,
@@ -65,12 +114,17 @@ export default function App() {
 
   const reportarEventoPlayer = useCallback(
     (snap, fallbackMsg) => {
-      if (snap.eventoRodada === "novas_musicas") {
+      if (snap.eventoRodada === "mudar_genero") {
+        setTelaAtual("genres");
+        avisar("Mudar Gênero venceu! Abrindo votação de gêneros.");
+      } else if (snap.eventoRodada === "novas_musicas") {
         avisar("Mais Músicas venceu! Novas faixas geradas e votos resetados.");
       } else if (snap.eventoRodada === "campea_definida" && snap.proximaMusicaDefinida) {
         avisar(`Campeã definida: ${snap.proximaMusicaDefinida.titulo} (aguardando faixa atual terminar)`);
       } else if (snap.eventoRodada === "nova_faixa_iniciada" && snap.musicaAtual) {
         avisar(`Iniciando campeã: ${snap.musicaAtual.titulo}`);
+      } else if (snap.eventoRodada === "voto_cancelado") {
+        avisar("Um participante desistiu do voto.");
       } else if (fallbackMsg) {
         avisar(fallbackMsg);
       }
@@ -86,6 +140,29 @@ export default function App() {
         avisar("Conectado ao Back-End + YouTube Music");
       }
     });
+  }, [aplicarSnapshot, avisar]);
+
+  const telaAtualRef = useRef(telaAtual);
+  telaAtualRef.current = telaAtual;
+
+  // Inscrição WebSocket Observer da TV: recebe votos, desistências e presença dos celulares ao vivo
+  useEffect(() => {
+    const disconnect = jukeboxService.connectRealtime("tv", (snap, evento) => {
+      aplicarSnapshot(snap);
+      if (telaAtualRef.current === "dashboard") return;
+
+      if (evento === "mudar_genero" || (snap.telaAtiva === "genres" && telaAtualRef.current === "player")) {
+        setTelaAtual("genres");
+        avisar("Celulares votaram para Mudar Gênero!");
+      } else if (evento === "novas_musicas") {
+        avisar("Mais Músicas venceu! Novas opções geradas.");
+      } else if (evento === "novos_generos") {
+        avisar("Mais Gêneros venceu! Lista atualizada e timer reiniciado.");
+      } else if (evento === "campea_definida" && snap.proximaMusicaDefinida) {
+        avisar(`Próxima definida: ${snap.proximaMusicaDefinida.titulo}`);
+      }
+    });
+    return disconnect;
   }, [aplicarSnapshot, avisar]);
 
   const musicaAtualRef = useRef(estado.musicaAtual);
@@ -186,7 +263,7 @@ export default function App() {
     const snap = await jukeboxService.nextGenrePage();
     aplicarSnapshot(snap);
     setCarregandoGeneros(false);
-    avisar("Lista atualizada · timer reiniciado para 00:30");
+    avisar("Lista atualizada · timer reiniciado para 00:20");
   }, [aplicarSnapshot, avisar]);
 
   const handleEncerrarVotacao = useCallback(
@@ -200,7 +277,10 @@ export default function App() {
 
   const handleVoltarPlayer = useCallback(() => {
     setTelaAtual("player");
-  }, []);
+    jukeboxService.setActiveScreen("player").then((snap) => {
+      if (snap) aplicarSnapshot(snap);
+    });
+  }, [aplicarSnapshot]);
 
   const handleSimularVotos = async (alvo = "tracks") => {
     const snap = await jukeboxService.simulateMobileVotes(telaAtual, 5, alvo);
@@ -260,7 +340,7 @@ export default function App() {
         <button
           type="button"
           className={telaAtual === "player" ? "active" : ""}
-          onClick={() => setTelaAtual("player")}
+          onClick={handleVoltarPlayer}
         >
           Tela 1 · Player
         </button>
@@ -274,7 +354,10 @@ export default function App() {
         <button
           type="button"
           className={telaAtual === "result" ? "active" : ""}
-          onClick={() => setTelaAtual("result")}
+          onClick={() => {
+            setTelaAtual("result");
+            jukeboxService.setActiveScreen("result");
+          }}
         >
           Tela 3 · Resultado
         </button>
@@ -284,6 +367,15 @@ export default function App() {
           onClick={() => setLoginAdmAberto(true)}
         >
           Tela 4 · ADM
+        </button>
+        <button
+          type="button"
+          className="jk-preview-sim"
+          onClick={onAbrirSimuladorMobile}
+          title="Abrir pré-visualização da 5ª Tela exclusiva para celulares (/votar)"
+          data-cy="preview-mobile-screen"
+        >
+          📱 Tela 5 · Celular
         </button>
 
         {estado.musicaAtual?.videoId && telaAtual === "player" && (
@@ -374,6 +466,7 @@ export default function App() {
 
       {telaAtual === "genres" && (
         <GenreSelectionView
+          key={estado.rodadaGeneroId}
           generosExibidos={estado.generosExibidos}
           todosVotaram={estado.todosVotaramGenero}
           onVotarGenero={handleVotarGenero}

@@ -1,4 +1,6 @@
 import OptionKeyCard from "../customs/components/OptionKeyCard";
+import QrCodeBox from "../customs/components/QrCodeBox";
+import { getMobileVoteUrl } from "../customs/utils/deviceDetection";
 import { fmtSegundos } from "../customs/utils/formatters";
 
 /**
@@ -108,6 +110,11 @@ export default function PlayerView({
               <span>{fmtSegundos(musicaAtual.duracaoSegundos)}</span>
             </div>
           </div>
+        </div>
+
+        {/* QR Code para abrir a 5ª Tela exclusiva de votação no celular */}
+        <div className="jk-stage-qr">
+          <QrCodeBox url={getMobileVoteUrl()} size={126} label="Vote no celular" />
         </div>
       </section>
 

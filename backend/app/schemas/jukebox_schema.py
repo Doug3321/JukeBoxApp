@@ -33,10 +33,20 @@ class VotoGeneroRequestDTO(BaseModel):
     genero: str = Field(..., min_length=1)
 
 
+class TelaAtivaRequestDTO(BaseModel):
+    tela: str = Field(..., pattern="^(player|genres|result)$")
+
+
 class SimularVotosRequestDTO(BaseModel):
     tela: str = Field("player", pattern="^(player|genres)$")
     quantidade: int = Field(5, ge=1, le=20)
     alvo: str | None = Field(None, pattern="^(tracks|more_tracks)$")
+
+
+class MeuVotoDTO(BaseModel):
+    tipo: str  # "track" | "more_tracks" | "change_genre" | "genre" | "more_genres"
+    valor: str
+    label: str
 
 
 class GeneroCardDTO(BaseModel):
@@ -64,16 +74,24 @@ class ResultadoVotacaoDTO(BaseModel):
 
 
 class JukeboxStateDTO(BaseModel):
+    tela_ativa: str = "player"  # "player" | "genres" | "result"
     usuarios_conectados: int = 10
+    celulares_conectados: int = 0
+    rodada_player_id: int = 1
+    rodada_genero_id: int = 1
     genero_atual: str
     musica_atual: MusicaJukeboxDTO | None = None
     proxima_musica_definida: MusicaJukeboxDTO | None = None
     opcoes_musicas: list[MusicaJukeboxDTO] = []
     total_votos_musicas: int = 0
     votos_mais_musicas: int = 0
+    votos_mudar_genero: int = 0
     total_votos_rodada_player: int = 0
     total_votos_generos: int = 0
+    votos_mais_generos: int = 0
     todos_votaram_genero: bool = False
-    evento_rodada: str | None = None  # "novas_musicas" | "campea_definida" | "nova_faixa_iniciada"
+    evento_rodada: str | None = None  # "novas_musicas" | "campea_definida" | "nova_faixa_iniciada" | "mudar_genero" | "voto_cancelado" | "novos_generos"
+    meu_voto_player: MeuVotoDTO | None = None
+    meu_voto_genero: MeuVotoDTO | None = None
     generos_exibidos: list[GeneroCardDTO] = []
     resultado_votacao: ResultadoVotacaoDTO | None = None

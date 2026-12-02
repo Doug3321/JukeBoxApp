@@ -1,15 +1,19 @@
-"""Rotas HTTP da JukeBox (busca limitada no YouTube Music, estado, votos e gêneros)."""
-from fastapi import APIRouter, Depends, Query
+"""Rotas HTTP e WebSocket da JukeBox (estado, votos, cancelamento de voto e Observer em tempo real)."""
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 
 from app.adapters import get_music_provider_adapter
+from app.observers import WebSocketClientObserver, get_jukebox_event_hub
 from app.repositories import get_musica_repository
 from app.schemas.jukebox_schema import (
     BuscaYoutubeResponseDTO,
     JukeboxStateDTO,
     SimularVotosRequestDTO,
+    TelaAtivaRequestDTO,
     VotoGeneroRequestDTO,
 )
-from app.security.dependencies import auth_middleware
+from app.security.dependencies import auth_middleware, optional_auth_middleware
 from app.services.jukebox_service import JukeboxService, get_jukebox_service
 
 router = APIRouter(prefix="/jukebox", tags=["JukeBox"])
@@ -20,6 +24,20 @@ def get_service() -> JukeboxService:
         music_adapter=get_music_provider_adapter(),
         musica_repo=get_musica_repository(),
     )
+
+
+def _notificar_observers(svc: JukeboxService, evento: str | None = None) -> None:
+    """Dispara broadcast via Subject Observer para todas as TVs e celulares conectados."""
+    hub = get_jukebox_event_hub()
+    if hub.total_conectados() == 0:
+        return
+    estado_publico = svc.obter_estado(incluir_generos=True, user_id=None)
+    payload = {
+        "tipo": "state_update",
+        "evento": evento,
+        "state": estado_publico.model_dump(),
+    }
+    hub.disparar_broadcast(payload)
 
 
 @router.get("/search", response_model=BuscaYoutubeResponseDTO)
@@ -44,79 +62,195 @@ def listar_musicas_por_genero(
 @router.get("/state", response_model=JukeboxStateDTO)
 def obter_estado_jukebox(
     include_genres: bool = Query(False, description="Inclui os 7 gêneros da Tela 2"),
+    user: dict | None = Depends(optional_auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.obter_estado(incluir_generos=include_genres)
+    user_id = user.get("login") if user else None
+    return svc.obter_estado(incluir_generos=include_genres, user_id=user_id)
+
+
+@router.post("/screen", response_model=JukeboxStateDTO)
+def atualizar_tela_ativa(
+    payload: TelaAtivaRequestDTO,
+    user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    estado = svc.definir_tela_ativa(payload.tela, user_id=user["login"])
+    _notificar_observers(svc, evento="screen_changed")
+    return estado
 
 
 @router.post("/tracks/{id_musica}/vote", response_model=JukeboxStateDTO)
 def votar_musica(
     id_musica: str,
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.votar_musica(id_musica)
+    estado = svc.votar_musica(id_musica, user_id=user["login"])
+    _notificar_observers(svc, evento=estado.evento_rodada or "vote")
+    return estado
 
 
 @router.post("/player/more-tracks/vote", response_model=JukeboxStateDTO)
 def votar_mais_musicas_do_genero(
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.votar_mais_musicas_genero()
+    estado = svc.votar_mais_musicas_genero(user_id=user["login"])
+    _notificar_observers(svc, evento=estado.evento_rodada or "vote")
+    return estado
+
+
+@router.post("/player/change-genre/vote", response_model=JukeboxStateDTO)
+def votar_mudar_genero(
+    user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    estado = svc.votar_mudar_genero(user_id=user["login"])
+    _notificar_observers(svc, evento=estado.evento_rodada or "vote")
+    return estado
+
+
+@router.delete("/player/vote", response_model=JukeboxStateDTO)
+def cancelar_voto_player(
+    user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    estado = svc.cancelar_voto_player(user_id=user["login"])
+    _notificar_observers(svc, evento="voto_cancelado")
+    return estado
 
 
 @router.post("/player/song-ended", response_model=JukeboxStateDTO)
 def musica_atual_terminou(
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.finalizar_musica_atual()
+    estado = svc.finalizar_musica_atual(user_id=user["login"])
+    _notificar_observers(svc, evento="nova_faixa_iniciada")
+    return estado
 
 
 @router.post("/genres/open", response_model=JukeboxStateDTO)
 def abrir_tela_generos(
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.abrir_selecao_generos()
+    estado = svc.abrir_selecao_generos(user_id=user["login"])
+    _notificar_observers(svc, evento="screen_changed")
+    return estado
 
 
 @router.post("/genres/vote", response_model=JukeboxStateDTO)
 def votar_genero(
     payload: VotoGeneroRequestDTO,
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.votar_genero(payload.genero)
+    estado = svc.votar_genero(payload.genero, user_id=user["login"])
+    _notificar_observers(svc, evento="genre_vote")
+    return estado
+
+
+@router.post("/genres/more/vote", response_model=JukeboxStateDTO)
+def votar_mais_generos(
+    user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    estado = svc.votar_mais_generos(user_id=user["login"])
+    _notificar_observers(svc, evento=estado.evento_rodada or "genre_vote")
+    return estado
+
+
+@router.delete("/genres/vote", response_model=JukeboxStateDTO)
+def cancelar_voto_genero(
+    user: dict = Depends(auth_middleware),
+    svc: JukeboxService = Depends(get_service),
+):
+    estado = svc.cancelar_voto_genero(user_id=user["login"])
+    _notificar_observers(svc, evento="voto_cancelado")
+    return estado
 
 
 @router.post("/genres/next-page", response_model=JukeboxStateDTO)
 def mais_generos(
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.proxima_pagina_generos()
+    estado = svc.proxima_pagina_generos(user_id=user["login"])
+    _notificar_observers(svc, evento="novos_generos")
+    return estado
 
 
 @router.post("/genres/finalize", response_model=JukeboxStateDTO)
 def finalizar_votacao_genero(
     payload: VotoGeneroRequestDTO | None = None,
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
     genero = payload.genero if payload else None
-    return svc.finalizar_votacao_genero(genero_forcado=genero)
+    estado = svc.finalizar_votacao_genero(genero_forcado=genero, user_id=user["login"])
+    _notificar_observers(svc, evento="genre_finalized")
+    return estado
 
 
 @router.post("/simulate-votes", response_model=JukeboxStateDTO)
 def simular_votos(
     payload: SimularVotosRequestDTO,
-    _user: dict = Depends(auth_middleware),
+    user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    return svc.simular_votos(
+    estado = svc.simular_votos(
         tela=payload.tela,
         quantidade=payload.quantidade,
         alvo=payload.alvo,
+        user_id=user["login"],
     )
+    _notificar_observers(svc, evento=estado.evento_rodada or "simulated_votes")
+    return estado
+
+
+@router.websocket("/ws")
+async def jukebox_websocket(
+    websocket: WebSocket,
+    client: str = Query("tv", pattern="^(tv|mobile)$"),
+):
+    """Canal WebSocket em tempo real (padrão GoF Observer) sincronizando TV e celulares."""
+    await websocket.accept()
+    hub = get_jukebox_event_hub()
+    svc = get_service()
+    client_id = f"{client}-{uuid4().hex[:10]}"
+    observer = WebSocketClientObserver(websocket=websocket, client_id=client_id, client_type=client)
+
+    qtd_celulares = hub.inscrever(observer)
+    svc.atualizar_celulares_conectados(qtd_celulares)
+
+    # Envia o estado atual imediatamente e avisa os demais observadores sobre a presença atualizada
+    estado_inicial = svc.obter_estado(incluir_generos=True, user_id=None)
+    await hub.notificar_todos(
+        {
+            "tipo": "state_update",
+            "evento": "presence_changed",
+            "state": estado_inicial.model_dump(),
+        }
+    )
+
+    try:
+        while True:
+            # Mantém conexão viva (suporta ping/keepalive enviado pelo cliente)
+            msg = await websocket.receive_text()
+            if msg == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        pass
+    finally:
+        qtd_celulares = hub.desinscrever(client_id)
+        svc.atualizar_celulares_conectados(qtd_celulares)
+        estado_atualizado = svc.obter_estado(incluir_generos=True, user_id=None)
+        await hub.notificar_todos(
+            {
+                "tipo": "state_update",
+                "evento": "presence_changed",
+                "state": estado_atualizado.model_dump(),
+            }
+        )

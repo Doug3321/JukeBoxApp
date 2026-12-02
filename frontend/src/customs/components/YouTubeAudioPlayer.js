@@ -26,48 +26,78 @@ function loadYouTubeIframeAPI() {
 }
 
 /**
- * YouTubeAudioPlayer: reproduz o áudio oficial do YouTube Music via YouTube IFrame API
- * usando o `videoId` fornecido pelo Back-End, sincronizando tempo atual e fim da faixa.
+ * YouTubeAudioPlayer: reproduz o áudio oficial do YouTube Music via YouTube IFrame API.
+ * - Pré-carrega (`cueVideoById`) a música vencedora durante a Tela 3 (ativo = false).
+ * - Garante que ao voltar para a Tela 1 (ativo = true) a nova faixa sempre substitua
+ *   a anterior e comece do segundo 0.
  */
 export default function YouTubeAudioPlayer({
   videoId,
   ativo = true,
-  somLiberado = false,
+  somLiberado = true,
   onProgress,
   onEnded,
 }) {
   const containerRef = useRef(null);
   const playerRef = useRef(null);
   const readyRef = useRef(false);
+  const loadedVideoIdRef = useRef(null);
   const currentVideoIdRef = useRef(videoId);
+  const ativoRef = useRef(ativo);
+  const somLiberadoRef = useRef(somLiberado);
   const endedVideoIdRef = useRef(null);
   const callbacksRef = useRef({ onProgress, onEnded });
 
   callbacksRef.current = { onProgress, onEnded };
   currentVideoIdRef.current = videoId;
+  ativoRef.current = ativo;
+  somLiberadoRef.current = somLiberado;
 
-  // Cria o player uma única vez quando houver videoId
+  const aplicarAudio = (player) => {
+    if (!player) return;
+    if (somLiberadoRef.current) {
+      player.unMute?.();
+      player.setVolume?.(100);
+    } else {
+      player.mute?.();
+    }
+  };
+
+  // Inicializa o player na primeira vez ou troca/pré-carrega quando o videoId mudar
   useEffect(() => {
     if (!videoId || !containerRef.current) return undefined;
 
+    endedVideoIdRef.current = null;
     let cancelado = false;
 
     loadYouTubeIframeAPI().then((YT) => {
       if (cancelado || !YT || !containerRef.current) return;
 
+      // Player já pronto: carrega imediatamente (Tela 1) ou pré-carrega em silêncio (Tela 3)
       if (playerRef.current && readyRef.current) {
-        if (ativo) {
-          playerRef.current.loadVideoById(videoId);
+        if (loadedVideoIdRef.current !== videoId) {
+          loadedVideoIdRef.current = videoId;
+          aplicarAudio(playerRef.current);
+          if (ativoRef.current) {
+            playerRef.current.loadVideoById({ videoId, startSeconds: 0 });
+          } else {
+            // Pré-carrega o buffer durante os 5 segundos da Tela 3 sem tocar ainda
+            playerRef.current.cueVideoById({ videoId, startSeconds: 0 });
+          }
         }
         return;
       }
 
+      // Evita recriar instância enquanto a primeira ainda está ficando pronta
+      if (playerRef.current) return;
+
+      loadedVideoIdRef.current = videoId;
       playerRef.current = new YT.Player(containerRef.current, {
         height: "1",
         width: "1",
         videoId,
         playerVars: {
-          autoplay: ativo ? 1 : 0,
+          autoplay: ativoRef.current ? 1 : 0,
           controls: 0,
           disablekb: 1,
           fs: 0,
@@ -77,21 +107,30 @@ export default function YouTubeAudioPlayer({
         events: {
           onReady: (event) => {
             readyRef.current = true;
-            if (!somLiberado) {
-              event.target.mute();
+            const target = event.target;
+            const latestId = currentVideoIdRef.current;
+            aplicarAudio(target);
+
+            if (latestId && loadedVideoIdRef.current !== latestId) {
+              loadedVideoIdRef.current = latestId;
+              if (ativoRef.current) {
+                target.loadVideoById({ videoId: latestId, startSeconds: 0 });
+              } else {
+                target.cueVideoById({ videoId: latestId, startSeconds: 0 });
+              }
+            } else if (ativoRef.current && latestId) {
+              target.playVideo();
             } else {
-              event.target.unMute();
-            }
-            if (ativo) {
-              event.target.playVideo();
+              target.pauseVideo();
             }
           },
           onStateChange: (event) => {
             if (event.data === YT.PlayerState.ENDED) {
               const vid = currentVideoIdRef.current;
-              const elapsed = typeof event.target.getCurrentTime === "function"
-                ? event.target.getCurrentTime()
-                : 0;
+              const elapsed =
+                typeof event.target.getCurrentTime === "function"
+                  ? event.target.getCurrentTime()
+                  : 0;
               if (vid && endedVideoIdRef.current !== vid && elapsed > 1) {
                 endedVideoIdRef.current = vid;
                 callbacksRef.current.onEnded?.();
@@ -107,22 +146,27 @@ export default function YouTubeAudioPlayer({
     };
   }, [videoId]);
 
-  // Controla play/pause conforme a tela ativa e desbloqueio de áudio
+  // Controla troca de faixa pendente, play/pause ao mudar de tela e volume
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !readyRef.current) return;
 
-    if (somLiberado) {
-      player.unMute?.();
-      player.setVolume?.(100);
-    } else {
-      player.mute?.();
-    }
+    aplicarAudio(player);
 
     if (ativo && videoId) {
-      player.playVideo?.();
-    } else {
-      player.pauseVideo?.();
+      if (loadedVideoIdRef.current !== videoId) {
+        loadedVideoIdRef.current = videoId;
+        player.loadVideoById?.({ videoId, startSeconds: 0 });
+      } else {
+        player.playVideo?.();
+      }
+    } else if (!ativo) {
+      if (videoId && loadedVideoIdRef.current !== videoId) {
+        loadedVideoIdRef.current = videoId;
+        player.cueVideoById?.({ videoId, startSeconds: 0 });
+      } else {
+        player.pauseVideo?.();
+      }
     }
   }, [ativo, somLiberado, videoId]);
 
@@ -150,6 +194,7 @@ export default function YouTubeAudioPlayer({
         playerRef.current.destroy();
         playerRef.current = null;
         readyRef.current = false;
+        loadedVideoIdRef.current = null;
       }
     },
     []

@@ -30,6 +30,7 @@ from app.schemas.jukebox_schema import (
     BuscaYoutubeResponseDTO,
     GeneroCardDTO,
     JukeboxStateDTO,
+    MeuVotoDTO,
     MusicaJukeboxDTO,
     ResultadoVotacaoDTO,
 )
@@ -150,14 +151,23 @@ class JukeboxService:
         self.music_adapter = music_adapter
         self.musica_repo = musica_repo
         self._usuarios_conectados: int = usuarios_conectados
+        self._celulares_conectados: int = 0
+        self._tela_ativa: str = "genres"
+        self._rodada_player_id: int = 1
+        self._rodada_genero_id: int = 1
         self._genero_atual: str = "rock"
         self._musica_atual: Musica | None = None
         self._proxima_musica_definida: Musica | None = None
         self._opcoes_atuais: list[Musica] = []
         self._votos_musicas: dict[str, int] = {}
         self._votos_mais_musicas: int = 0
+        self._votos_mudar_genero: int = 0
+        self._votos_usuario_player: dict[str, tuple[str, str]] = {}
         self._generos_sorteados: list[tuple[str, Musica]] = []
         self._votos_generos: dict[str, int] = {}
+        self._votos_mais_generos: int = 0
+        self._votos_usuario_genero: dict[str, tuple[str, str]] = {}
+        self._sim_seq: int = 0
         self._resultado_votacao: ResultadoVotacaoDTO | None = None
 
     def _enriquecer_com_youtube(self, musica: Musica | None) -> Musica | None:
@@ -291,18 +301,75 @@ class JukeboxService:
         return sorted(filtradas, key=lambda m: m.popularidade, reverse=True)[:limit]
 
     def _garantir_estado_carregado(self) -> None:
+        if self._tela_ativa == "genres":
+            if not self._generos_sorteados:
+                self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
+            return
         if self._musica_atual is None or not self._opcoes_atuais:
             self._carregar_genero(self._genero_atual)
 
+    def _garantir_player_carregado(self) -> None:
+        if self._musica_atual is None or not self._opcoes_atuais:
+            self._carregar_genero(self._genero_atual)
+
+    def _quorum_atual(self) -> int:
+        """Usa a quantidade real de celulares conectados via WS; se 0, mantém padrão de simulação."""
+        return self._celulares_conectados if self._celulares_conectados > 0 else self._usuarios_conectados
+
+    def atualizar_celulares_conectados(self, quantidade: int) -> None:
+        self._celulares_conectados = max(0, quantidade)
+
+    def _proximo_id_simulado(self) -> str:
+        self._sim_seq += 1
+        return f"sim-{self._sim_seq}"
+
+    def _recomputar_votos_player(self) -> None:
+        votos_musicas: dict[str, int] = {}
+        votos_mais = 0
+        votos_mudar = 0
+        for tipo, valor in self._votos_usuario_player.values():
+            if tipo == "track":
+                votos_musicas[valor] = votos_musicas.get(valor, 0) + 1
+            elif tipo == "more_tracks":
+                votos_mais += 1
+            elif tipo == "change_genre":
+                votos_mudar += 1
+        self._votos_musicas = votos_musicas
+        self._votos_mais_musicas = votos_mais
+        self._votos_mudar_genero = votos_mudar
+
+    def _recomputar_votos_genero(self) -> None:
+        votos_generos: dict[str, int] = {}
+        votos_mais = 0
+        for tipo, valor in self._votos_usuario_genero.values():
+            if tipo == "genre":
+                votos_generos[valor] = votos_generos.get(valor, 0) + 1
+            elif tipo == "more_genres":
+                votos_mais += 1
+        self._votos_generos = votos_generos
+        self._votos_mais_generos = votos_mais
+
     def _resetar_votos_player(self) -> None:
+        self._votos_usuario_player = {}
         self._votos_musicas = {}
         self._votos_mais_musicas = 0
+        self._votos_mudar_genero = 0
+        self._rodada_player_id += 1
+
+    def _resetar_votos_genero(self) -> None:
+        self._votos_usuario_genero = {}
+        self._votos_generos = {}
+        self._votos_mais_generos = 0
+        self._rodada_genero_id += 1
 
     def _total_votos_musicas(self) -> int:
         return sum(self._votos_musicas.values())
 
     def _total_votos_rodada_player(self) -> int:
-        return self._total_votos_musicas() + self._votos_mais_musicas
+        return self._total_votos_musicas() + self._votos_mais_musicas + self._votos_mudar_genero
+
+    def _total_votos_rodada_genero(self) -> int:
+        return sum(self._votos_generos.values()) + self._votos_mais_generos
 
     def _sortear_opcoes_do_banco(
         self,
@@ -402,21 +469,38 @@ class JukeboxService:
         self._proxima_musica_definida = None
         self._resetar_votos_player()
 
+    @staticmethod
+    def _escolher_com_desempate_aleatorio(opcoes: list, obter_votos):
+        """Escolhe a opção com mais votos; em empate (ou sem votos), sorteia aleatoriamente."""
+        if not opcoes:
+            return None
+        maior_votos = max(obter_votos(item) for item in opcoes)
+        empatadas = [item for item in opcoes if obter_votos(item) == maior_votos]
+        return random.choice(empatadas)
+
     def _avaliar_quorum_player(self) -> str | None:
         """Aplica a regra de quórum total da Tela 1."""
-        if self._total_votos_rodada_player() < self._usuarios_conectados:
+        quorum = self._quorum_atual()
+        if self._total_votos_rodada_player() < quorum:
             return None
 
         total_musicas = self._total_votos_musicas()
+
+        if self._votos_mudar_genero > total_musicas and self._votos_mudar_genero >= self._votos_mais_musicas:
+            self._tela_ativa = "genres"
+            self._resetar_votos_player()
+            self._resetar_votos_genero()
+            self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
+            return "mudar_genero"
 
         if self._votos_mais_musicas > total_musicas:
             self._gerar_novas_musicas_do_genero()
             return "novas_musicas"
 
         if self._opcoes_atuais:
-            campea = max(
+            campea = self._escolher_com_desempate_aleatorio(
                 self._opcoes_atuais,
-                key=lambda m: self._votos_musicas.get(m.id_musica, 0),
+                lambda m: self._votos_musicas.get(m.id_musica, 0),
             )
             self._proxima_musica_definida = campea
             return "campea_definida"
@@ -488,19 +572,56 @@ class JukeboxService:
             )
         return cards
 
+    def _obter_meu_voto_player(self, user_id: str | None) -> MeuVotoDTO | None:
+        if not user_id or user_id not in self._votos_usuario_player:
+            return None
+        tipo, valor = self._votos_usuario_player[user_id]
+        if tipo == "more_tracks":
+            return MeuVotoDTO(tipo=tipo, valor=valor, label="5 · Mais Músicas do Gênero")
+        if tipo == "change_genre":
+            return MeuVotoDTO(tipo=tipo, valor=valor, label="6 · Mudar Gênero")
+        for idx, musica in enumerate(self._opcoes_atuais, start=1):
+            if musica.id_musica == valor:
+                return MeuVotoDTO(
+                    tipo="track",
+                    valor=valor,
+                    label=f"{idx} · {musica.titulo_musica}",
+                )
+        return MeuVotoDTO(tipo=tipo, valor=valor, label="Voto registrado")
+
+    def _obter_meu_voto_genero(self, user_id: str | None) -> MeuVotoDTO | None:
+        if not user_id or user_id not in self._votos_usuario_genero:
+            return None
+        tipo, valor = self._votos_usuario_genero[user_id]
+        if tipo == "more_genres":
+            return MeuVotoDTO(tipo=tipo, valor=valor, label="8 · Mais Gêneros")
+        for idx, (g_raw, _) in enumerate(self._generos_sorteados, start=1):
+            nome = _formatar_nome_genero(g_raw)
+            if nome == valor:
+                return MeuVotoDTO(tipo="genre", valor=valor, label=f"{idx} · {nome}")
+        return MeuVotoDTO(tipo="genre", valor=valor, label=valor)
+
     def _montar_estado(
         self,
         incluir_generos: bool = False,
         evento_rodada: str | None = None,
+        user_id: str | None = None,
     ) -> JukeboxStateDTO:
         self._garantir_estado_carregado()
-        generos_cards = self._montar_cards_generos(garantir=incluir_generos)
+        garantir_generos = incluir_generos or self._tela_ativa == "genres"
+        generos_cards = self._montar_cards_generos(garantir=garantir_generos)
+        quorum = self._quorum_atual()
         total_votos_musicas = self._total_votos_musicas()
         total_votos_rodada = self._total_votos_rodada_player()
         total_votos_generos = sum(self._votos_generos.values())
+        total_rodada_genero = self._total_votos_rodada_genero()
 
         return JukeboxStateDTO(
-            usuarios_conectados=self._usuarios_conectados,
+            tela_ativa=self._tela_ativa,
+            usuarios_conectados=quorum,
+            celulares_conectados=self._celulares_conectados,
+            rodada_player_id=self._rodada_player_id,
+            rodada_genero_id=self._rodada_genero_id,
             genero_atual=_formatar_nome_genero(self._genero_atual),
             musica_atual=(
                 _to_dto(self._musica_atual, self._genero_atual)
@@ -515,65 +636,133 @@ class JukeboxService:
             opcoes_musicas=[_to_dto(m, self._genero_atual) for m in self._opcoes_atuais],
             total_votos_musicas=total_votos_musicas,
             votos_mais_musicas=self._votos_mais_musicas,
+            votos_mudar_genero=self._votos_mudar_genero,
             total_votos_rodada_player=total_votos_rodada,
             total_votos_generos=total_votos_generos,
-            todos_votaram_genero=total_votos_generos >= self._usuarios_conectados,
+            votos_mais_generos=self._votos_mais_generos,
+            todos_votaram_genero=total_rodada_genero >= quorum,
             evento_rodada=evento_rodada,
+            meu_voto_player=self._obter_meu_voto_player(user_id),
+            meu_voto_genero=self._obter_meu_voto_genero(user_id),
             generos_exibidos=generos_cards,
             resultado_votacao=self._resultado_votacao,
         )
 
-    def obter_estado(self, incluir_generos: bool = False) -> JukeboxStateDTO:
-        return self._montar_estado(incluir_generos=incluir_generos)
+    def obter_estado(
+        self,
+        incluir_generos: bool = False,
+        user_id: str | None = None,
+    ) -> JukeboxStateDTO:
+        return self._montar_estado(incluir_generos=incluir_generos, user_id=user_id)
 
-    def abrir_selecao_generos(self) -> JukeboxStateDTO:
-        self._votos_generos = {}
+    def definir_tela_ativa(self, tela: str, user_id: str | None = None) -> JukeboxStateDTO:
+        self._tela_ativa = tela
+        if tela == "genres" and not self._generos_sorteados:
+            self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
+        return self._montar_estado(incluir_generos=(tela == "genres"), user_id=user_id)
+
+    def abrir_selecao_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
+        self._tela_ativa = "genres"
+        self._resetar_votos_genero()
         self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
-        return self._montar_estado(incluir_generos=True)
+        return self._montar_estado(incluir_generos=True, user_id=user_id)
 
-    def votar_musica(self, id_musica: str) -> JukeboxStateDTO:
-        self._garantir_estado_carregado()
+    def votar_musica(self, id_musica: str, user_id: str | None = None) -> JukeboxStateDTO:
+        self._garantir_player_carregado()
         if self._proxima_musica_definida is not None:
-            return self._montar_estado(evento_rodada="campea_definida")
+            return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
+
+        chave = user_id or self._proximo_id_simulado()
+        if user_id and user_id in self._votos_usuario_player:
+            return self._montar_estado(user_id=user_id)
 
         ids_validos = {m.id_musica for m in self._opcoes_atuais}
         if id_musica in ids_validos:
-            self._votos_musicas[id_musica] = self._votos_musicas.get(id_musica, 0) + 1
+            self._votos_usuario_player[chave] = ("track", id_musica)
+            self._recomputar_votos_player()
 
         evento = self._avaliar_quorum_player()
-        return self._montar_estado(evento_rodada=evento)
+        return self._montar_estado(
+            incluir_generos=(self._tela_ativa == "genres"),
+            evento_rodada=evento,
+            user_id=user_id,
+        )
 
-    def votar_mais_musicas_genero(self) -> JukeboxStateDTO:
-        self._garantir_estado_carregado()
+    def votar_mais_musicas_genero(self, user_id: str | None = None) -> JukeboxStateDTO:
+        self._garantir_player_carregado()
         if self._proxima_musica_definida is not None:
-            return self._montar_estado(evento_rodada="campea_definida")
+            return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
-        self._votos_mais_musicas += 1
+        chave = user_id or self._proximo_id_simulado()
+        if user_id and user_id in self._votos_usuario_player:
+            return self._montar_estado(user_id=user_id)
+
+        self._votos_usuario_player[chave] = ("more_tracks", "more_tracks")
+        self._recomputar_votos_player()
+
         evento = self._avaliar_quorum_player()
-        return self._montar_estado(evento_rodada=evento)
+        return self._montar_estado(
+            incluir_generos=(self._tela_ativa == "genres"),
+            evento_rodada=evento,
+            user_id=user_id,
+        )
 
-    def finalizar_musica_atual(self) -> JukeboxStateDTO:
+    def votar_mudar_genero(self, user_id: str | None = None) -> JukeboxStateDTO:
+        self._garantir_player_carregado()
+        if self._proxima_musica_definida is not None:
+            return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
+
+        chave = user_id or self._proximo_id_simulado()
+        if user_id and user_id in self._votos_usuario_player:
+            return self._montar_estado(user_id=user_id)
+
+        self._votos_usuario_player[chave] = ("change_genre", "change_genre")
+        self._recomputar_votos_player()
+
+        evento = self._avaliar_quorum_player()
+        return self._montar_estado(
+            incluir_generos=(self._tela_ativa == "genres"),
+            evento_rodada=evento,
+            user_id=user_id,
+        )
+
+    def cancelar_voto_player(self, user_id: str) -> JukeboxStateDTO:
+        """Permite ao usuário desistir do voto na Tela 1 antes da próxima música começar."""
         self._garantir_estado_carregado()
+        if user_id in self._votos_usuario_player:
+            del self._votos_usuario_player[user_id]
+            self._recomputar_votos_player()
+            if (
+                self._proxima_musica_definida is not None
+                and self._total_votos_rodada_player() < self._quorum_atual()
+            ):
+                self._proxima_musica_definida = None
+            return self._montar_estado(evento_rodada="voto_cancelado", user_id=user_id)
+        return self._montar_estado(user_id=user_id)
+
+    def finalizar_musica_atual(self, user_id: str | None = None) -> JukeboxStateDTO:
+        self._garantir_player_carregado()
         if not self._opcoes_atuais and not self._proxima_musica_definida:
-            return self._montar_estado()
+            return self._montar_estado(user_id=user_id)
 
         escolhida = self._proxima_musica_definida
         if escolhida is None:
             if self._votos_mais_musicas > self._total_votos_musicas():
                 self._gerar_novas_musicas_do_genero()
-                escolhida = self._opcoes_atuais[0] if self._opcoes_atuais else None
+                escolhida = random.choice(self._opcoes_atuais) if self._opcoes_atuais else None
             else:
-                escolhida = max(
+                escolhida = self._escolher_com_desempate_aleatorio(
                     self._opcoes_atuais,
-                    key=lambda m: self._votos_musicas.get(m.id_musica, 0),
+                    lambda m: self._votos_musicas.get(m.id_musica, 0),
                 )
 
         if escolhida is None:
-            return self._montar_estado()
+            return self._montar_estado(user_id=user_id)
 
         # Enriquece a música campeã com video_id + capa do YouTube Music antes de começar a tocar
         self._musica_atual = self._enriquecer_com_youtube(escolhida)
         self._proxima_musica_definida = None
+        self._tela_ativa = "player"
 
         excluir = {self._musica_atual.id_musica}
         if self.musica_repo and self._listar_musicas_banco_por_genero(self._genero_atual):
@@ -589,30 +778,78 @@ class JukeboxService:
             ][:4]
 
         self._resetar_votos_player()
-        return self._montar_estado(evento_rodada="nova_faixa_iniciada")
+        return self._montar_estado(evento_rodada="nova_faixa_iniciada", user_id=user_id)
 
-    def votar_genero(self, genero: str) -> JukeboxStateDTO:
-        chave = _formatar_nome_genero(genero)
-        if sum(self._votos_generos.values()) < self._usuarios_conectados:
-            self._votos_generos[chave] = self._votos_generos.get(chave, 0) + 1
-        return self._montar_estado(incluir_generos=True)
+    def votar_genero(self, genero: str, user_id: str | None = None) -> JukeboxStateDTO:
+        chave_genero = _formatar_nome_genero(genero)
+        chave_user = user_id or self._proximo_id_simulado()
+        if user_id and user_id in self._votos_usuario_genero:
+            return self._montar_estado(incluir_generos=True, user_id=user_id)
 
-    def proxima_pagina_generos(self) -> JukeboxStateDTO:
-        self._votos_generos = {}
+        if self._total_votos_rodada_genero() < self._quorum_atual():
+            self._votos_usuario_genero[chave_user] = ("genre", chave_genero)
+            self._recomputar_votos_genero()
+        return self._montar_estado(incluir_generos=True, user_id=user_id)
+
+    def votar_mais_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
+        chave_user = user_id or self._proximo_id_simulado()
+        if user_id and user_id in self._votos_usuario_genero:
+            return self._montar_estado(incluir_generos=True, user_id=user_id)
+
+        if self._total_votos_rodada_genero() < self._quorum_atual():
+            self._votos_usuario_genero[chave_user] = ("more_genres", "more_genres")
+            self._recomputar_votos_genero()
+
+        if (
+            self._total_votos_rodada_genero() >= self._quorum_atual()
+            and self._votos_mais_generos > sum(self._votos_generos.values())
+        ):
+            self._resetar_votos_genero()
+            self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=True)
+            return self._montar_estado(
+                incluir_generos=True,
+                evento_rodada="novos_generos",
+                user_id=user_id,
+            )
+        return self._montar_estado(incluir_generos=True, user_id=user_id)
+
+    def cancelar_voto_genero(self, user_id: str) -> JukeboxStateDTO:
+        """Permite ao usuário desistir do voto na Tela 2 enquanto a contagem estiver aberta."""
+        if user_id in self._votos_usuario_genero:
+            del self._votos_usuario_genero[user_id]
+            self._recomputar_votos_genero()
+            return self._montar_estado(
+                incluir_generos=True,
+                evento_rodada="voto_cancelado",
+                user_id=user_id,
+            )
+        return self._montar_estado(incluir_generos=True, user_id=user_id)
+
+    def proxima_pagina_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
+        self._tela_ativa = "genres"
+        self._resetar_votos_genero()
         self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=True)
-        return self._montar_estado(incluir_generos=True)
+        return self._montar_estado(
+            incluir_generos=True,
+            evento_rodada="novos_generos",
+            user_id=user_id,
+        )
 
-    def finalizar_votacao_genero(self, genero_forcado: str | None = None) -> JukeboxStateDTO:
+    def finalizar_votacao_genero(
+        self,
+        genero_forcado: str | None = None,
+        user_id: str | None = None,
+    ) -> JukeboxStateDTO:
         cards = self._montar_cards_generos(garantir=True)
         if not cards:
-            return self._montar_estado()
+            return self._montar_estado(user_id=user_id)
 
         total_votos = sum(c.votos for c in cards)
         if genero_forcado:
             alvo = _formatar_nome_genero(genero_forcado)
             vencedor = next((c for c in cards if c.genero == alvo), cards[0])
         else:
-            vencedor = max(cards, key=lambda c: c.votos)
+            vencedor = self._escolher_com_desempate_aleatorio(cards, lambda c: c.votos)
 
         par_vencedor = next(
             ((g, m) for g, m in self._generos_sorteados if _formatar_nome_genero(g) == vencedor.genero),
@@ -632,45 +869,52 @@ class JukeboxService:
             capa_url=faixa_enriquecida.capa_url if faixa_enriquecida else vencedor.capa_url,
         )
 
-        self._votos_generos = {}
+        self._resetar_votos_genero()
+        self._tela_ativa = "result"
         self._carregar_genero(genero_raw, faixa_inicial=faixa_enriquecida)
-        return self._montar_estado(incluir_generos=False)
+        return self._montar_estado(incluir_generos=False, user_id=user_id)
 
     def simular_votos(
         self,
         tela: str = "player",
         quantidade: int = 5,
         alvo: str | None = None,
+        user_id: str | None = None,
     ) -> JukeboxStateDTO:
         self._garantir_estado_carregado()
+        quorum = self._quorum_atual()
 
         if tela == "player" and self._opcoes_atuais:
             if self._proxima_musica_definida is not None:
-                return self._montar_estado(evento_rodada="campea_definida")
+                return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
-            restantes = max(0, self._usuarios_conectados - self._total_votos_rodada_player())
+            restantes = max(0, quorum - self._total_votos_rodada_player())
             for _ in range(min(quantidade, restantes)):
+                sim_id = self._proximo_id_simulado()
                 if alvo == "more_tracks":
-                    self._votos_mais_musicas += 1
+                    self._votos_usuario_player[sim_id] = ("more_tracks", "more_tracks")
                 else:
                     sorteada = random.choice(self._opcoes_atuais)
-                    self._votos_musicas[sorteada.id_musica] = (
-                        self._votos_musicas.get(sorteada.id_musica, 0) + 1
-                    )
+                    self._votos_usuario_player[sim_id] = ("track", sorteada.id_musica)
+            self._recomputar_votos_player()
             evento = self._avaliar_quorum_player()
-            return self._montar_estado(evento_rodada=evento)
+            return self._montar_estado(
+                incluir_generos=(self._tela_ativa == "genres"),
+                evento_rodada=evento,
+                user_id=user_id,
+            )
 
         if tela == "genres":
             cards = self._montar_cards_generos(garantir=True)
-            restantes = max(0, self._usuarios_conectados - sum(self._votos_generos.values()))
+            restantes = max(0, quorum - self._total_votos_rodada_genero())
             for _ in range(min(quantidade, restantes)):
+                sim_id = self._proximo_id_simulado()
                 sorteado = random.choice(cards)
-                self._votos_generos[sorteado.genero] = (
-                    self._votos_generos.get(sorteado.genero, 0) + 1
-                )
-            return self._montar_estado(incluir_generos=True)
+                self._votos_usuario_genero[sim_id] = ("genre", sorteado.genero)
+            self._recomputar_votos_genero()
+            return self._montar_estado(incluir_generos=True, user_id=user_id)
 
-        return self._montar_estado()
+        return self._montar_estado(user_id=user_id)
 
 
 _jukebox_service_instance: JukeboxService | None = None

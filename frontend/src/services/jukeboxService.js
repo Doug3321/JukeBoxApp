@@ -88,19 +88,36 @@ function adaptBackendState(apiState, prevTrackId = null, prevElapsed = 0) {
       }
     : null;
 
+  const adaptMeuVoto = (v) =>
+    v
+      ? {
+          tipo: v.tipo,
+          valor: v.valor,
+          label: v.label,
+        }
+      : null;
+
   return {
     apiConectada: true,
+    telaAtiva: apiState.tela_ativa || "player",
     usuariosConectados: apiState.usuarios_conectados ?? USUARIOS_CONECTADOS_PADRAO,
+    celularesConectados: apiState.celulares_conectados ?? 0,
+    rodadaPlayerId: apiState.rodada_player_id ?? 1,
+    rodadaGeneroId: apiState.rodada_genero_id ?? 1,
     musicaAtual,
     proximaMusicaDefinida,
     opcoesMusicas,
     generoAtual: apiState.genero_atual,
     totalVotosMusicas: apiState.total_votos_musicas ?? 0,
     votosMaisMusicas: apiState.votos_mais_musicas ?? 0,
+    votosMudarGenero: apiState.votos_mudar_genero ?? 0,
     totalVotosRodadaPlayer: apiState.total_votos_rodada_player ?? 0,
     totalVotosGeneros: apiState.total_votos_generos ?? 0,
+    votosMaisGeneros: apiState.votos_mais_generos ?? 0,
     todosVotaramGenero: Boolean(apiState.todos_votaram_genero),
     eventoRodada: apiState.evento_rodada || null,
+    meuVotoPlayer: adaptMeuVoto(apiState.meu_voto_player),
+    meuVotoGenero: adaptMeuVoto(apiState.meu_voto_genero),
     generosExibidos,
     resultadoVotacao,
   };
@@ -128,15 +145,22 @@ export class JukeboxService extends BaseService {
 
   _resetMockState() {
     const rock = getGenreEntry("ROCK");
+    this._telaAtiva = "player";
     this._usuariosConectados = USUARIOS_CONECTADOS_PADRAO;
+    this._rodadaPlayerId = 1;
+    this._rodadaGeneroId = 1;
     this._generoAtual = rock.genero;
     this._offsetOpcoes = 0;
     this._musicaAtual = buildTrackObject(rock, rock.musicas[0], 104);
     this._proximaMusicaDefinida = null;
     this._votosMusicas = {};
     this._votosMaisMusicas = 0;
+    this._votosMudarGenero = 0;
+    this._meuVotoPlayerMock = null;
     this._paginaGeneros = 0;
     this._votosGeneros = this._gerarVotosZeradosGeneros(0);
+    this._votosMaisGeneros = 0;
+    this._meuVotoGeneroMock = null;
     this._resultadoVotacao = null;
   }
 
@@ -163,6 +187,13 @@ export class JukeboxService extends BaseService {
     return Object.values(this._votosGeneros).reduce((acc, v) => acc + v, 0);
   }
 
+  _escolherComDesempateAleatorio(lista) {
+    if (!lista?.length) return null;
+    const maiorVotos = Math.max(...lista.map((item) => item.votos || 0));
+    const empatados = lista.filter((item) => (item.votos || 0) === maiorVotos);
+    return empatados[Math.floor(Math.random() * empatados.length)];
+  }
+
   _avaliarQuorumMock() {
     if (this._totalVotosRodadaPlayer() < this._usuariosConectados) {
       return null;
@@ -178,17 +209,14 @@ export class JukeboxService extends BaseService {
       return "novas_musicas";
     }
 
-    // Caso contrário, define a música campeã e aguarda a música atual terminar
+    // Caso contrário, define a música campeã (desempate aleatório) e aguarda a música atual terminar
     const opcoes = buildTrackOptionsForGenre(
       this._generoAtual,
       this._musicaAtual.id,
       this._votosMusicas,
       this._offsetOpcoes
     );
-    const campea = opcoes.reduce(
-      (melhor, atual) => (atual.votos > melhor.votos ? atual : melhor),
-      opcoes[0]
-    );
+    const campea = this._escolherComDesempateAleatorio(opcoes);
     this._proximaMusicaDefinida = campea;
     return "campea_definida";
   }
@@ -210,7 +238,11 @@ export class JukeboxService extends BaseService {
 
     return {
       apiConectada: false,
+      telaAtiva: this._telaAtiva || "player",
       usuariosConectados: this._usuariosConectados,
+      celularesConectados: 0,
+      rodadaPlayerId: this._rodadaPlayerId || 1,
+      rodadaGeneroId: this._rodadaGeneroId || 1,
       musicaAtual: { ...this._musicaAtual },
       proximaMusicaDefinida: this._proximaMusicaDefinida
         ? { ...this._proximaMusicaDefinida }
@@ -219,10 +251,14 @@ export class JukeboxService extends BaseService {
       generoAtual: this._generoAtual,
       totalVotosMusicas,
       votosMaisMusicas: this._votosMaisMusicas,
+      votosMudarGenero: this._votosMudarGenero || 0,
       totalVotosRodadaPlayer,
       totalVotosGeneros,
+      votosMaisGeneros: this._votosMaisGeneros || 0,
       todosVotaramGenero: totalVotosGeneros >= this._usuariosConectados,
       eventoRodada,
+      meuVotoPlayer: this._meuVotoPlayerMock ? { ...this._meuVotoPlayerMock } : null,
+      meuVotoGenero: this._meuVotoGeneroMock ? { ...this._meuVotoGeneroMock } : null,
       generosExibidos,
       resultadoVotacao: this._resultadoVotacao ? { ...this._resultadoVotacao } : null,
     };
@@ -299,6 +335,16 @@ export class JukeboxService extends BaseService {
     return this._snapshotMock();
   }
 
+  async setActiveScreen(tela) {
+    return this._execApi(
+      () => this.post("/screen", { tela }),
+      () => {
+        this._telaAtiva = tela;
+        return this._snapshotMock();
+      }
+    );
+  }
+
   async voteTrack(trackId) {
     return this._execApi(
       () => this.post(`/tracks/${trackId}/vote`),
@@ -306,8 +352,28 @@ export class JukeboxService extends BaseService {
         if (this._proximaMusicaDefinida) {
           return this._snapshotMock("campea_definida");
         }
+        if (this._meuVotoPlayerMock) {
+          return this._snapshotMock();
+        }
+        const opcoes = buildTrackOptionsForGenre(
+          this._generoAtual,
+          this._musicaAtual.id,
+          this._votosMusicas,
+          this._offsetOpcoes
+        );
+        const idx = opcoes.findIndex((o) => o.id === trackId);
+        const escolhida = opcoes[idx];
         this._votosMusicas[trackId] = (this._votosMusicas[trackId] || 0) + 1;
+        this._meuVotoPlayerMock = {
+          tipo: "track",
+          valor: trackId,
+          label: escolhida ? `${idx + 1} · ${escolhida.titulo}` : "Música escolhida",
+        };
         const evento = this._avaliarQuorumMock();
+        if (evento === "novas_musicas") {
+          this._meuVotoPlayerMock = null;
+          this._rodadaPlayerId += 1;
+        }
         return this._snapshotMock(evento);
       }
     );
@@ -320,9 +386,68 @@ export class JukeboxService extends BaseService {
         if (this._proximaMusicaDefinida) {
           return this._snapshotMock("campea_definida");
         }
+        if (this._meuVotoPlayerMock) {
+          return this._snapshotMock();
+        }
         this._votosMaisMusicas += 1;
+        this._meuVotoPlayerMock = {
+          tipo: "more_tracks",
+          valor: "more_tracks",
+          label: "5 · Mais Músicas do Gênero",
+        };
         const evento = this._avaliarQuorumMock();
+        if (evento === "novas_musicas") {
+          this._meuVotoPlayerMock = null;
+          this._rodadaPlayerId += 1;
+        }
         return this._snapshotMock(evento);
+      }
+    );
+  }
+
+  async voteChangeGenre() {
+    return this._execApi(
+      () => this.post("/player/change-genre/vote"),
+      () => {
+        if (this._proximaMusicaDefinida) {
+          return this._snapshotMock("campea_definida");
+        }
+        if (this._meuVotoPlayerMock) {
+          return this._snapshotMock();
+        }
+        this._votosMudarGenero = (this._votosMudarGenero || 0) + 1;
+        this._meuVotoPlayerMock = {
+          tipo: "change_genre",
+          valor: "change_genre",
+          label: "6 · Mudar Gênero",
+        };
+        return this._snapshotMock();
+      }
+    );
+  }
+
+  async cancelPlayerVote() {
+    return this._execApi(
+      () => this.delete("/player/vote"),
+      () => {
+        const prev = this._meuVotoPlayerMock;
+        if (prev) {
+          if (prev.tipo === "track" && this._votosMusicas[prev.valor] > 0) {
+            this._votosMusicas[prev.valor] -= 1;
+          } else if (prev.tipo === "more_tracks" && this._votosMaisMusicas > 0) {
+            this._votosMaisMusicas -= 1;
+          } else if (prev.tipo === "change_genre" && this._votosMudarGenero > 0) {
+            this._votosMudarGenero -= 1;
+          }
+          this._meuVotoPlayerMock = null;
+          if (
+            this._proximaMusicaDefinida &&
+            this._totalVotosRodadaPlayer() < this._usuariosConectados
+          ) {
+            this._proximaMusicaDefinida = null;
+          }
+        }
+        return this._snapshotMock("voto_cancelado");
       }
     );
   }
@@ -360,12 +485,9 @@ export class JukeboxService extends BaseService {
               {},
               this._offsetOpcoes
             );
-            escolhida = novas[0];
+            escolhida = novas[Math.floor(Math.random() * novas.length)];
           } else {
-            escolhida = opcoes.reduce(
-              (melhor, atual) => (atual.votos > melhor.votos ? atual : melhor),
-              opcoes[0]
-            );
+            escolhida = this._escolherComDesempateAleatorio(opcoes);
           }
         }
 
@@ -410,12 +532,154 @@ export class JukeboxService extends BaseService {
     return this._execApi(
       () => this.post("/genres/vote", { genero }),
       () => {
+        if (this._meuVotoGeneroMock) {
+          return this._snapshotMock();
+        }
         if (this._totalVotosGeneros() < this._usuariosConectados) {
           this._votosGeneros[genero] = (this._votosGeneros[genero] || 0) + 1;
+          const generos = buildGenreSelectionPage(this._paginaGeneros, this._votosGeneros);
+          const item = generos.find((g) => g.genero === genero);
+          this._meuVotoGeneroMock = {
+            tipo: "genre",
+            valor: genero,
+            label: item ? `${item.numero} · ${item.genero}` : genero,
+          };
         }
         return this._snapshotMock();
       }
     );
+  }
+
+  async voteMoreGenres() {
+    return this._execApi(
+      () => this.post("/genres/more/vote"),
+      () => {
+        if (this._meuVotoGeneroMock) {
+          return this._snapshotMock();
+        }
+        this._votosMaisGeneros = (this._votosMaisGeneros || 0) + 1;
+        this._meuVotoGeneroMock = {
+          tipo: "more_genres",
+          valor: "more_genres",
+          label: "8 · Mais Gêneros",
+        };
+        return this._snapshotMock();
+      }
+    );
+  }
+
+  async cancelGenreVote() {
+    return this._execApi(
+      () => this.delete("/genres/vote"),
+      () => {
+        const prev = this._meuVotoGeneroMock;
+        if (prev) {
+          if (prev.tipo === "genre" && this._votosGeneros[prev.valor] > 0) {
+            this._votosGeneros[prev.valor] -= 1;
+          } else if (prev.tipo === "more_genres" && this._votosMaisGeneros > 0) {
+            this._votosMaisGeneros -= 1;
+          }
+          this._meuVotoGeneroMock = null;
+        }
+        return this._snapshotMock("voto_cancelado");
+      }
+    );
+  }
+
+  _buildWebSocketUrl(clientType = "tv") {
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+    if (apiUrl.startsWith("http://") || apiUrl.startsWith("https://")) {
+      const wsBase = apiUrl.replace(/^http/i, "ws").replace(/\/$/, "");
+      return `${wsBase}/jukebox/ws?client=${clientType}`;
+    }
+    const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const cleanPath = apiUrl.startsWith("/") ? apiUrl.replace(/\/$/, "") : `/${apiUrl}`;
+    return `${wsProto}//${window.location.host}${cleanPath}/jukebox/ws?client=${clientType}`;
+  }
+
+  /**
+   * Inscreve o cliente (TV ou celular) no canal Observer via WebSocket em tempo real.
+   * Reconecta automaticamente se a rede oscilar.
+   */
+  connectRealtime(clientType = "tv", onStateUpdate, onConnectionChange) {
+    if (this.useMock || typeof WebSocket === "undefined") {
+      if (onConnectionChange) onConnectionChange(false);
+      return () => {};
+    }
+
+    let ws = null;
+    let closedByCaller = false;
+    let reconnectTimer = null;
+    let pingTimer = null;
+
+    const connect = () => {
+      if (closedByCaller || this.useMock) return;
+      try {
+        ws = new WebSocket(this._buildWebSocketUrl(clientType));
+      } catch {
+        if (onConnectionChange) onConnectionChange(false);
+        return;
+      }
+
+      ws.onopen = () => {
+        if (onConnectionChange) onConnectionChange(true);
+        pingTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send("ping");
+          }
+        }, 25000);
+      };
+
+      ws.onmessage = (event) => {
+        if (event.data === "pong") return;
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg?.tipo === "state_update" && msg.state && onStateUpdate) {
+            const adapted = adaptBackendState(
+              msg.state,
+              this._lastTrackId,
+              this._lastElapsed
+            );
+            if (adapted.musicaAtual && adapted.musicaAtual.id !== this._lastTrackId) {
+              this._lastTrackId = adapted.musicaAtual.id;
+              this._lastElapsed = 0;
+            }
+            onStateUpdate(adapted, msg.evento || null);
+          }
+        } catch {
+          // Ignora mensagens não JSON
+        }
+      };
+
+      ws.onclose = () => {
+        if (pingTimer) clearInterval(pingTimer);
+        if (onConnectionChange) onConnectionChange(false);
+        if (!closedByCaller && !this.useMock) {
+          reconnectTimer = setTimeout(connect, 2500);
+        }
+      };
+
+      ws.onerror = () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.close();
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      closedByCaller = true;
+      if (pingTimer) clearInterval(pingTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // noop
+        }
+      }
+    };
   }
 
   async finalizeGenreVoting(vencedorManual = null) {
@@ -430,11 +694,7 @@ export class JukeboxService extends BaseService {
         const generos = buildGenreSelectionPage(this._paginaGeneros, this._votosGeneros);
         const totalVotos = generos.reduce((acc, g) => acc + g.votos, 0);
         const vencedor =
-          vencedorManual ||
-          generos.reduce(
-            (maior, atual) => (atual.votos > maior.votos ? atual : maior),
-            generos[0]
-          );
+          vencedorManual || this._escolherComDesempateAleatorio(generos);
         const entry = getGenreEntry(vencedor.genero);
         const faixaVencedora = entry.musicas[0];
 

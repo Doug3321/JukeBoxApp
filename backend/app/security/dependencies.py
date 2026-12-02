@@ -31,6 +31,21 @@ def auth_middleware(authorization: str | None = Header(default=None)) -> dict[st
         ) from exc
 
 
+def optional_auth_middleware(
+    authorization: str | None = Header(default=None),
+) -> dict[str, str] | None:
+    """Lê o usuário autenticado se o header Bearer estiver presente; retorna None caso contrário."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+    try:
+        return decode_access_token(token)
+    except TokenValidationError:
+        return None
+
+
 def admin_middleware(
     current_user: dict[str, str] = Depends(auth_middleware),
 ) -> dict[str, str]:

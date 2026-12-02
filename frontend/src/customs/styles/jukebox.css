@@ -209,8 +209,8 @@
    ========================================================================== */
 .jk-stage {
   display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 28px;
+  grid-template-columns: 224px minmax(0, 1fr) auto;
+  gap: 24px;
   align-items: center;
   background:
     radial-gradient(circle at 18% 20%, rgba(0, 176, 255, 0.14), transparent 50%),
@@ -1051,7 +1051,17 @@
   .jk-stage {
     padding: 12px 22px;
     gap: 20px;
-    grid-template-columns: 184px 1fr;
+    grid-template-columns: 184px minmax(0, 1fr) auto;
+  }
+
+  .jk-stage-qr .jk-qr-box {
+    padding: 8px;
+    gap: 5px;
+  }
+
+  .jk-stage-qr .jk-qr-frame {
+    width: 112px !important;
+    height: 112px !important;
   }
 
   .jk-vinyl-solo-wrap {
@@ -1141,5 +1151,587 @@
   .jk-options-grid,
   .jk-genre-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   QR CODE NA TELA 1 (TV -> 5ª Tela Mobile)
+   ========================================================================== */
+.jk-stage-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jk-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(0, 176, 255, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.jk-qr-frame {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.jk-qr-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.jk-qr-loading {
+  color: #0b0f19;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.jk-qr-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #7dd3fc;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   GUARDA DESKTOP EM /votar + SIMULADOR DE CELULAR NO PC
+   ========================================================================== */
+.jk-mobile-guard {
+  min-height: 100dvh;
+  padding: 24px;
+}
+
+.jk-mobile-guard-card {
+  max-width: 460px;
+  width: 100%;
+  background: #0d121f;
+  border: 1px solid #1e2a45;
+  border-radius: 22px;
+  padding: 28px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.jk-mobile-guard-card h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.jk-mobile-guard-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.jk-mobile-guard-url {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: #7dd3fc;
+  background: #070b14;
+  border: 1px solid #1e2a45;
+  padding: 6px 12px;
+  border-radius: 8px;
+  word-break: break-all;
+}
+
+.jk-mobile-guard-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jk-btn-primary {
+  background: linear-gradient(135deg, #00b0ff 0%, #00e676 100%);
+  color: #06101c;
+  border: none;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.jk-btn-ghost {
+  background: #101627;
+  color: #cbd5e1;
+  border: 1px solid #22304f;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jk-btn-ghost:hover {
+  border-color: #00b0ff;
+  color: #ffffff;
+}
+
+.jk-phone-simulator-stage {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  background: radial-gradient(circle at top, #131c33 0%, #070a12 70%);
+}
+
+.jk-phone-simulator-topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.jk-phone-frame {
+  width: min(390px, 94vw);
+  height: min(760px, calc(100dvh - 72px));
+  border-radius: 34px;
+  border: 6px solid #1e2a45;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 176, 255, 0.2);
+  background: #080c16;
+}
+
+/* ==========================================================================
+   TELA 5 — VOTAÇÃO EXCLUSIVA MOBILE (Estilo Kahoot, 100% Responsiva, ZERO SCROLL)
+   ========================================================================== */
+.jk-mobile-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.4dvh, 12px);
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background:
+    radial-gradient(circle at 12% 8%, rgba(0, 176, 255, 0.16), transparent 45%),
+    radial-gradient(circle at 88% 92%, rgba(0, 230, 118, 0.12), transparent 45%),
+    #080c16;
+  color: #f8fafc;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+.jk-mobile-shell.is-simulated {
+  height: 100%;
+  max-height: 100%;
+  padding: 12px;
+}
+
+.jk-mobile-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.jk-mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jk-mobile-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: linear-gradient(135deg, #00b0ff 0%, #00e676 100%);
+  flex-shrink: 0;
+}
+
+.jk-mobile-title {
+  font-size: clamp(15px, 4.2vw, 18px);
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #f8fafc;
+}
+
+.jk-mobile-title span {
+  background: linear-gradient(90deg, #00b0ff, #00e676);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.jk-mobile-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.jk-mobile-phase-pill {
+  font-size: clamp(10px, 2.8vw, 12px);
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 176, 255, 0.15);
+  border: 1px solid rgba(0, 176, 255, 0.45);
+  color: #7dd3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.jk-mobile-live-dot {
+  font-size: clamp(10px, 2.8vw, 12px);
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #1e2a45;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.jk-mobile-live-dot.is-live {
+  border-color: rgba(0, 230, 118, 0.5);
+  color: #86efac;
+}
+
+/* Área central: preenche 100% da altura livre sem scroll */
+.jk-mobile-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.jk-mobile-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: clamp(6px, 1.1dvh, 10px);
+}
+
+/* Tela 1 no celular: 6 cards horizontais retangulares (1 coluna x 6 linhas) */
+.jk-mobile-grid-player {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+/* Tela 2 no celular: 8 cards horizontais retangulares (1 coluna x 8 linhas) */
+.jk-mobile-grid-genres {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: clamp(5px, 0.85dvh, 8px);
+}
+
+/* Cards retangulares do celular + botão "✕" independente na opção escolhida */
+.jk-mobile-card-wrap {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+.jk-mobile-card-wrap.is-dimmed {
+  opacity: 0.36;
+  filter: saturate(0.6);
+}
+
+.jk-mobile-card {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: clamp(12px, 3vw, 16px);
+  border: 2px solid color-mix(in srgb, var(--pad-color, #00b0ff) 62%, transparent);
+  background:
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--pad-color, #00b0ff) 24%, #0f172a) 0%,
+      color-mix(in srgb, var(--pad-color, #00b0ff) 9%, #0b1120) 100%
+    );
+  color: #ffffff;
+  padding: clamp(5px, 0.9dvh, 10px) clamp(10px, 3vw, 14px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(10px, 3vw, 14px);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.jk-mobile-card:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.jk-mobile-card:disabled {
+  cursor: default;
+}
+
+.jk-mobile-card-wrap.is-selected .jk-mobile-card {
+  border-color: #ffffff;
+  padding-right: 46px;
+  background:
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--pad-color, #00b0ff) 48%, #0f172a) 0%,
+      color-mix(in srgb, var(--pad-color, #00b0ff) 20%, #0b1120) 100%
+    );
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.32), 0 10px 24px rgba(0, 0, 0, 0.48);
+}
+
+.jk-mobile-card-num {
+  width: clamp(34px, 9vw, 44px);
+  height: clamp(34px, 9vw, 44px);
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: clamp(16px, 4.6vw, 21px);
+  font-weight: 900;
+  color: #06101c;
+  background: var(--pad-color, #00b0ff);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+}
+
+.jk-mobile-grid-genres .jk-mobile-card-num {
+  width: clamp(30px, 8vw, 38px);
+  height: clamp(30px, 8vw, 38px);
+  font-size: clamp(15px, 4.2vw, 18px);
+  border-radius: 10px;
+}
+
+.jk-mobile-card-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+/* Tela 2 (Gêneros): Título do card = Gênero */
+.jk-mobile-card-genre-title {
+  font-size: clamp(10px, 2.7vw, 11.5px);
+  font-weight: 900;
+  letter-spacing: 0.75px;
+  text-transform: uppercase;
+  color: var(--pad-color, #7dd3fc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+}
+
+/* Tela 1 (Músicas): Header do card = Álbum */
+.jk-mobile-card-album-header {
+  font-size: clamp(10px, 2.7vw, 11.5px);
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+/* Centro do card (ambas as telas): Nome da Música em destaque */
+.jk-mobile-card-main {
+  font-size: clamp(14px, 3.9vw, 17px);
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.22;
+}
+
+.jk-mobile-grid-genres .jk-mobile-card-main {
+  font-size: clamp(13px, 3.6vw, 15.5px);
+}
+
+/* Subtítulo abaixo da música (ambas as telas): Nome do Artista / Autor */
+.jk-mobile-card-sub {
+  font-size: clamp(11px, 3vw, 13px);
+  font-weight: 500;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+.jk-mobile-grid-genres .jk-mobile-card-sub {
+  font-size: clamp(10.5px, 2.8vw, 12px);
+}
+
+/* Botão "✕" na opção escolhida para desistir do voto */
+.jk-mobile-card-cancel-x {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.55);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.jk-mobile-card-cancel-x:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.9);
+}
+
+.jk-mobile-card-cancel-x:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Tela de espera / resultado na 5ª tela */
+.jk-mobile-center-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(13, 18, 31, 0.9);
+  border: 1px solid #1e2a45;
+}
+
+.jk-mobile-big-emoji {
+  font-size: clamp(42px, 12vw, 60px);
+}
+
+.jk-mobile-center-card h2 {
+  font-size: clamp(19px, 5.2vw, 24px);
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.jk-mobile-winner-pill {
+  font-size: clamp(15px, 4.5vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid #00e676;
+  background: rgba(0, 230, 118, 0.1);
+}
+
+/* Celulares muito baixos (ex.: iPhone SE / Android compacto <= 640px de altura) */
+@media (max-height: 640px) {
+  .jk-mobile-shell {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+
+  .jk-mobile-header {
+    min-height: 30px;
+  }
+
+  .jk-mobile-card {
+    padding: 4px 10px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .jk-mobile-card-num {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .jk-mobile-grid-genres .jk-mobile-card-num {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+
+  .jk-mobile-card-content {
+    gap: 1px;
+  }
+
+  .jk-mobile-card-main {
+    font-size: 12.5px;
+  }
+
+  .jk-mobile-card-genre-title,
+  .jk-mobile-card-album-header,
+  .jk-mobile-card-sub {
+    font-size: 10px;
+  }
+
+  .jk-mobile-card-cancel-x {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+    right: 8px;
+  }
+}
+
+/* Orientação horizontal (celular deitado / landscape): 2 colunas de cards retangulares, zero scroll */
+@media (orientation: landscape) and (max-height: 540px) {
+  .jk-mobile-grid-player {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+
+  .jk-mobile-grid-genres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
   }
 }

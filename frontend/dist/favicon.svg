@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="jb-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00b0ff" />
+      <stop offset="100%" stop-color="#00e676" />
+    </linearGradient>
+    <g id="note-shape">
+      <!-- Haste esquerda + barra superior + haste direita -->
+      <path d="M23 45 V18.5 L49 15 V42 H43.5 V23 L28.5 25 V45 Z" />
+      <!-- Cabeça da nota esquerda -->
+      <ellipse cx="21.5" cy="45" rx="7.2" ry="6" />
+      <!-- Cabeça da nota direita -->
+      <ellipse cx="42" cy="42.5" rx="7.2" ry="6" />
+    </g>
+  </defs>
+
+  <!-- Fundo quadrado arredondado com o gradiente oficial da JukeBox -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#jb-bg)" />
+
+  <!-- Contorno externo preto contínuo (sem costuras internas) -->
+  <use
+    href="#note-shape"
+    fill="#0b0f19"
+    stroke="#0b0f19"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+
+  <!-- Preenchimento roxo limpo por cima -->
+  <use href="#note-shape" fill="#7c5ce0" />
+</svg>
