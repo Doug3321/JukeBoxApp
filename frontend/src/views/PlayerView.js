@@ -17,7 +17,9 @@ export default function PlayerView({
   proximaMusicaDefinida = null,
   opcoesMusicas,
   somLiberado = true,
+  adminLogado = false,
   onToggleSom,
+  onSairAdmin,
   onVotarMusica,
   onVotarMaisMusicas,
   onIrParaGeneros,
@@ -50,16 +52,29 @@ export default function PlayerView({
           </span>
         </div>
 
-        {onToggleSom && (
-          <button
-            type="button"
-            className={`jk-sound-toggle ${somLiberado ? "is-on" : ""}`}
-            onClick={onToggleSom}
-            title={somLiberado ? "Silenciar áudio" : "Ativar áudio"}
-          >
-            {somLiberado ? "🔊 Som" : "🔇 Mudo"}
-          </button>
-        )}
+        <div className="jk-header-actions">
+          {adminLogado && onSairAdmin && (
+            <button
+              type="button"
+              className="jk-admin-active-pill"
+              onClick={onSairAdmin}
+              title="Modo Administrador ativo (voto absoluto). Clique para sair."
+            >
+              🛡️ ADM · Sair
+            </button>
+          )}
+
+          {onToggleSom && (
+            <button
+              type="button"
+              className={`jk-sound-toggle ${somLiberado ? "is-on" : ""}`}
+              onClick={onToggleSom}
+              title={somLiberado ? "Silenciar áudio" : "Ativar áudio"}
+            >
+              {somLiberado ? "🔊 Som" : "🔇 Mudo"}
+            </button>
+          )}
+        </div>
       </header>
 
       {/* CENTRO DA TELA — Disco de Vinil Girando com Capa do Álbum no Centro */}

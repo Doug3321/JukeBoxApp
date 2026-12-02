@@ -25,6 +25,8 @@ function escolherVencedorComDesempate(lista) {
 export default function GenreSelectionView({
   generosExibidos,
   todosVotaram = false,
+  adminLogado = false,
+  onSairAdmin,
   onVotarGenero,
   onEncerrarVotacao,
   onMaisGeneros,
@@ -91,11 +93,7 @@ export default function GenreSelectionView({
   }, [exibindoVotos, generoVencedor, onEncerrarVotacao]);
 
   const handleMaisGeneros = () => {
-    vencedorFixadoRef.current = null;
-    setVencedorFixado(null);
-    setExibindoVotos(false);
-    setTempoRestante(TEMPO_VOTACAO_SEGUNDOS);
-    onMaisGeneros();
+    if (onMaisGeneros) onMaisGeneros();
   };
 
   const progressoTimer = Math.round((tempoRestante / TEMPO_VOTACAO_SEGUNDOS) * 100);
@@ -116,6 +114,17 @@ export default function GenreSelectionView({
         </div>
 
         <div className="jk-genre-header-right">
+          {adminLogado && onSairAdmin && (
+            <button
+              type="button"
+              className="jk-admin-active-pill"
+              onClick={onSairAdmin}
+              title="Modo Administrador ativo (voto absoluto). Clique para sair."
+            >
+              🛡️ ADM · Sair
+            </button>
+          )}
+
           {/* QR Code compacto para votar pelo celular já na abertura da Tela 2 */}
           <QrCodeBox url={getMobileVoteUrl()} size={56} label="" compact />
 

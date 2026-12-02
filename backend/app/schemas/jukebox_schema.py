@@ -80,6 +80,7 @@ class JukeboxStateDTO(BaseModel):
     rodada_player_id: int = 1
     rodada_genero_id: int = 1
     genero_atual: str
+    tempo_atual_segundos: int = 0
     musica_atual: MusicaJukeboxDTO | None = None
     proxima_musica_definida: MusicaJukeboxDTO | None = None
     opcoes_musicas: list[MusicaJukeboxDTO] = []

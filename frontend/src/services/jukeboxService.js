@@ -43,10 +43,12 @@ function adaptTrack(dto, generoAtual, tempoAtual = 0) {
 function adaptBackendState(apiState, prevTrackId = null, prevElapsed = 0) {
   const sameTrack =
     apiState.musica_atual && apiState.musica_atual.id_musica === prevTrackId;
+  const serverElapsed = Math.max(0, apiState.tempo_atual_segundos || 0);
+  const tempoInicial = sameTrack ? Math.max(prevElapsed, serverElapsed) : serverElapsed;
   const musicaAtual = adaptTrack(
     apiState.musica_atual,
     apiState.genero_atual,
-    sameTrack ? prevElapsed : 0
+    tempoInicial
   );
 
   const proximaMusicaDefinida = adaptTrack(

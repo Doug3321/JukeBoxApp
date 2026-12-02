@@ -580,6 +580,30 @@
   gap: 0;
 }
 
+.jk-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jk-admin-active-pill {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.jk-admin-active-pill:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+
 .jk-sound-toggle {
   background: rgba(15, 23, 42, 0.85);
   color: #94a3b8;

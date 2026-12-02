@@ -21,6 +21,7 @@ Regras da Tela 2:
 """
 import logging
 import random
+import time
 
 from app.adapters.music_provider_adapter import MusicProviderAdapter
 from app.core.config import settings
@@ -157,6 +158,7 @@ class JukeboxService:
         self._rodada_genero_id: int = 1
         self._genero_atual: str = "rock"
         self._musica_atual: Musica | None = None
+        self._musica_iniciada_em: float | None = None
         self._proxima_musica_definida: Musica | None = None
         self._opcoes_atuais: list[Musica] = []
         self._votos_musicas: dict[str, int] = {}
@@ -601,6 +603,18 @@ class JukeboxService:
                 return MeuVotoDTO(tipo="genre", valor=valor, label=f"{idx} · {nome}")
         return MeuVotoDTO(tipo="genre", valor=valor, label=valor)
 
+    def _tempo_atual_musica_segundos(self) -> int:
+        """Retorna o segundo exato da faixa atual para sincronizar novos PCs e F5 (estilo rádio)."""
+        if (
+            self._musica_atual is None
+            or self._musica_iniciada_em is None
+            or self._tela_ativa != "player"
+        ):
+            return 0
+        decorrido = max(0, int(time.monotonic() - self._musica_iniciada_em))
+        duracao = max(1, self._musica_atual.duracao_ms // 1000)
+        return min(duracao, decorrido)
+
     def _montar_estado(
         self,
         incluir_generos: bool = False,
@@ -623,6 +637,7 @@ class JukeboxService:
             rodada_player_id=self._rodada_player_id,
             rodada_genero_id=self._rodada_genero_id,
             genero_atual=_formatar_nome_genero(self._genero_atual),
+            tempo_atual_segundos=self._tempo_atual_musica_segundos(),
             musica_atual=(
                 _to_dto(self._musica_atual, self._genero_atual)
                 if self._musica_atual
@@ -659,16 +674,51 @@ class JukeboxService:
         self._tela_ativa = tela
         if tela == "genres" and not self._generos_sorteados:
             self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
+        if tela == "player" and self._musica_atual is not None and self._musica_iniciada_em is None:
+            self._musica_iniciada_em = time.monotonic()
         return self._montar_estado(incluir_generos=(tela == "genres"), user_id=user_id)
 
     def abrir_selecao_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
         self._tela_ativa = "genres"
+        self._musica_iniciada_em = None
         self._resetar_votos_genero()
         self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
         return self._montar_estado(incluir_generos=True, user_id=user_id)
 
-    def votar_musica(self, id_musica: str, user_id: str | None = None) -> JukeboxStateDTO:
+    def votar_musica(
+        self,
+        id_musica: str,
+        user_id: str | None = None,
+        is_admin: bool = False,
+    ) -> JukeboxStateDTO:
         self._garantir_player_carregado()
+
+        # Voto absoluto do Administrador: troca a música tocando INSTANTANEAMENTE
+        if is_admin:
+            escolhida = next((m for m in self._opcoes_atuais if m.id_musica == id_musica), None)
+            if escolhida is not None:
+                self._musica_atual = self._enriquecer_com_youtube(escolhida)
+                self._musica_iniciada_em = time.monotonic()
+                self._proxima_musica_definida = None
+                self._tela_ativa = "player"
+                excluir = {self._musica_atual.id_musica}
+                if self.musica_repo and self._listar_musicas_banco_por_genero(self._genero_atual):
+                    self._opcoes_atuais = self._sortear_opcoes_do_banco(
+                        self._genero_atual,
+                        excluir_ids=excluir,
+                        titulo_atual=self._musica_atual.titulo_musica,
+                        quantidade=4,
+                    )
+                else:
+                    self._opcoes_atuais = [
+                        m for m in self._opcoes_atuais if m.id_musica != self._musica_atual.id_musica
+                    ][:4]
+                self._resetar_votos_player()
+                return self._montar_estado(
+                    evento_rodada="admin_troca_instantanea",
+                    user_id=user_id,
+                )
+
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
@@ -688,8 +738,18 @@ class JukeboxService:
             user_id=user_id,
         )
 
-    def votar_mais_musicas_genero(self, user_id: str | None = None) -> JukeboxStateDTO:
+    def votar_mais_musicas_genero(
+        self,
+        user_id: str | None = None,
+        is_admin: bool = False,
+    ) -> JukeboxStateDTO:
         self._garantir_player_carregado()
+
+        # Voto absoluto do Administrador: gera 4 novas músicas do gênero na hora
+        if is_admin:
+            self._gerar_novas_musicas_do_genero()
+            return self._montar_estado(evento_rodada="novas_musicas", user_id=user_id)
+
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
@@ -707,8 +767,25 @@ class JukeboxService:
             user_id=user_id,
         )
 
-    def votar_mudar_genero(self, user_id: str | None = None) -> JukeboxStateDTO:
+    def votar_mudar_genero(
+        self,
+        user_id: str | None = None,
+        is_admin: bool = False,
+    ) -> JukeboxStateDTO:
         self._garantir_player_carregado()
+
+        # Voto absoluto do Administrador: abre a Tela 2 de gêneros imediatamente
+        if is_admin:
+            self._tela_ativa = "genres"
+            self._resetar_votos_player()
+            self._resetar_votos_genero()
+            self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
+            return self._montar_estado(
+                incluir_generos=True,
+                evento_rodada="mudar_genero",
+                user_id=user_id,
+            )
+
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
@@ -761,6 +838,7 @@ class JukeboxService:
 
         # Enriquece a música campeã com video_id + capa do YouTube Music antes de começar a tocar
         self._musica_atual = self._enriquecer_com_youtube(escolhida)
+        self._musica_iniciada_em = time.monotonic()
         self._proxima_musica_definida = None
         self._tela_ativa = "player"
 
@@ -780,8 +858,29 @@ class JukeboxService:
         self._resetar_votos_player()
         return self._montar_estado(evento_rodada="nova_faixa_iniciada", user_id=user_id)
 
-    def votar_genero(self, genero: str, user_id: str | None = None) -> JukeboxStateDTO:
+    def votar_genero(
+        self,
+        genero: str,
+        user_id: str | None = None,
+        is_admin: bool = False,
+    ) -> JukeboxStateDTO:
         chave_genero = _formatar_nome_genero(genero)
+
+        # Voto absoluto do Administrador: garante maioria absoluta imediata para o gênero escolhido
+        if is_admin:
+            maior_atual = max(self._votos_generos.values(), default=0)
+            votos_absolutos = max(self._quorum_atual(), maior_atual + 1)
+            self._votos_generos[chave_genero] = votos_absolutos
+            chave_user = user_id or "admin"
+            self._votos_usuario_genero[chave_user] = ("genre", chave_genero)
+            estado = self._montar_estado(
+                incluir_generos=True,
+                evento_rodada="admin_voto_absoluto",
+                user_id=user_id,
+            )
+            estado.todos_votaram_genero = True
+            return estado
+
         chave_user = user_id or self._proximo_id_simulado()
         if user_id and user_id in self._votos_usuario_genero:
             return self._montar_estado(incluir_generos=True, user_id=user_id)
@@ -871,6 +970,7 @@ class JukeboxService:
 
         self._resetar_votos_genero()
         self._tela_ativa = "result"
+        self._musica_iniciada_em = None
         self._carregar_genero(genero_raw, faixa_inicial=faixa_enriquecida)
         return self._montar_estado(incluir_generos=False, user_id=user_id)
 

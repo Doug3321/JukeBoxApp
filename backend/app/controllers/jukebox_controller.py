@@ -14,7 +14,11 @@ from app.schemas.jukebox_schema import (
     TelaAtivaRequestDTO,
     VotoGeneroRequestDTO,
 )
-from app.security.dependencies import auth_middleware, optional_auth_middleware
+from app.security.dependencies import (
+    admin_middleware,
+    auth_middleware,
+    optional_auth_middleware,
+)
 from app.services.jukebox_service import JukeboxService, get_jukebox_service
 
 router = APIRouter(prefix="/jukebox", tags=["JukeBox"])
@@ -87,7 +91,8 @@ def votar_musica(
     user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    estado = svc.votar_musica(id_musica, user_id=user["login"])
+    is_admin = user.get("role") == "admin"
+    estado = svc.votar_musica(id_musica, user_id=user["login"], is_admin=is_admin)
     _notificar_observers(svc, evento=estado.evento_rodada or "vote")
     return estado
 
@@ -97,7 +102,8 @@ def votar_mais_musicas_do_genero(
     user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    estado = svc.votar_mais_musicas_genero(user_id=user["login"])
+    is_admin = user.get("role") == "admin"
+    estado = svc.votar_mais_musicas_genero(user_id=user["login"], is_admin=is_admin)
     _notificar_observers(svc, evento=estado.evento_rodada or "vote")
     return estado
 
@@ -107,7 +113,8 @@ def votar_mudar_genero(
     user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    estado = svc.votar_mudar_genero(user_id=user["login"])
+    is_admin = user.get("role") == "admin"
+    estado = svc.votar_mudar_genero(user_id=user["login"], is_admin=is_admin)
     _notificar_observers(svc, evento=estado.evento_rodada or "vote")
     return estado
 
@@ -134,7 +141,7 @@ def musica_atual_terminou(
 
 @router.post("/genres/open", response_model=JukeboxStateDTO)
 def abrir_tela_generos(
-    user: dict = Depends(auth_middleware),
+    user: dict = Depends(admin_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
     estado = svc.abrir_selecao_generos(user_id=user["login"])
@@ -148,8 +155,9 @@ def votar_genero(
     user: dict = Depends(auth_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
-    estado = svc.votar_genero(payload.genero, user_id=user["login"])
-    _notificar_observers(svc, evento="genre_vote")
+    is_admin = user.get("role") == "admin"
+    estado = svc.votar_genero(payload.genero, user_id=user["login"], is_admin=is_admin)
+    _notificar_observers(svc, evento=estado.evento_rodada or "genre_vote")
     return estado
 
 
@@ -175,7 +183,7 @@ def cancelar_voto_genero(
 
 @router.post("/genres/next-page", response_model=JukeboxStateDTO)
 def mais_generos(
-    user: dict = Depends(auth_middleware),
+    user: dict = Depends(admin_middleware),
     svc: JukeboxService = Depends(get_service),
 ):
     estado = svc.proxima_pagina_generos(user_id=user["login"])

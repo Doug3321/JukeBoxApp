@@ -9,7 +9,7 @@ const KAHOOT_TRACK_COLORS = ["#0ea5e9", "#22c55e", "#f59e0b", "#a855f7"];
  * Aviso exibido quando um computador/desktop tenta abrir /votar diretamente.
  * Reconhece que não é um celular e exibe o QR Code para acesso móvel.
  */
-export function DesktopMobileOnlyNotice({ onVoltarTv, onSimularMobile }) {
+export function DesktopMobileOnlyNotice({ onVoltarTv }) {
   const voteUrl = getMobileVoteUrl();
 
   return (
@@ -39,16 +39,6 @@ export function DesktopMobileOnlyNotice({ onVoltarTv, onSimularMobile }) {
           {onVoltarTv && (
             <button type="button" className="jk-btn-primary" onClick={onVoltarTv}>
               ← Voltar para a JukeBox (TV)
-            </button>
-          )}
-          {onSimularMobile && (
-            <button
-              type="button"
-              className="jk-btn-ghost"
-              onClick={onSimularMobile}
-              data-cy="open-mobile-simulator"
-            >
-              Simular visualização de celular
             </button>
           )}
         </div>
