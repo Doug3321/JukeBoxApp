@@ -1,4 +1,5 @@
 """Rotas HTTP e WebSocket da JukeBox (estado, votos, cancelamento de voto e Observer em tempo real)."""
+import asyncio
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
@@ -214,15 +215,20 @@ def simular_votos(
 async def jukebox_websocket(
     websocket: WebSocket,
     client: str = Query("tv", pattern="^(tv|mobile)$"),
+    device_id: str | None = Query(None, max_length=80),
 ):
-    """Canal WebSocket em tempo real (padrão GoF Observer) sincronizando TV e celulares."""
+    """Canal WebSocket em tempo real (padrão GoF Observer) com deduplicação por device_id."""
     await websocket.accept()
     hub = get_jukebox_event_hub()
     svc = get_service()
-    client_id = f"{client}-{uuid4().hex[:10]}"
+    safe_device = "".join(c for c in (device_id or "") if c.isalnum() or c in "-_")[:48]
+    client_id = f"{client}-{safe_device}" if safe_device else f"{client}-{uuid4().hex[:10]}"
     observer = WebSocketClientObserver(websocket=websocket, client_id=client_id, client_type=client)
 
-    qtd_celulares = hub.inscrever(observer)
+    anterior, qtd_celulares = hub.inscrever(observer)
+    if anterior is not None and isinstance(anterior, WebSocketClientObserver):
+        await anterior.fechar()
+
     svc.atualizar_celulares_conectados(qtd_celulares)
 
     # Envia o estado atual imediatamente e avisa os demais observadores sobre a presença atualizada
@@ -237,14 +243,14 @@ async def jukebox_websocket(
 
     try:
         while True:
-            # Mantém conexão viva (suporta ping/keepalive enviado pelo cliente)
-            msg = await websocket.receive_text()
+            # Timeout de heartbeat (45s): remove automaticamente sockets zumbis/celulares fechados
+            msg = await asyncio.wait_for(websocket.receive_text(), timeout=45.0)
             if msg == "ping":
                 await websocket.send_text("pong")
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, asyncio.TimeoutError):
         pass
     finally:
-        qtd_celulares = hub.desinscrever(client_id)
+        qtd_celulares = hub.desinscrever(client_id, observer=observer)
         svc.atualizar_celulares_conectados(qtd_celulares)
         estado_atualizado = svc.obter_estado(incluir_generos=True, user_id=None)
         await hub.notificar_todos(

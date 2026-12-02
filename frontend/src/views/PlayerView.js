@@ -16,6 +16,8 @@ export default function PlayerView({
   musicaAtual,
   proximaMusicaDefinida = null,
   opcoesMusicas,
+  somLiberado = true,
+  onToggleSom,
   onVotarMusica,
   onVotarMaisMusicas,
   onIrParaGeneros,
@@ -47,6 +49,17 @@ export default function PlayerView({
             JUKE<span>BOX</span>
           </span>
         </div>
+
+        {onToggleSom && (
+          <button
+            type="button"
+            className={`jk-sound-toggle ${somLiberado ? "is-on" : ""}`}
+            onClick={onToggleSom}
+            title={somLiberado ? "Silenciar áudio" : "Ativar áudio"}
+          >
+            {somLiberado ? "🔊 Som" : "🔇 Mudo"}
+          </button>
+        )}
       </header>
 
       {/* CENTRO DA TELA — Disco de Vinil Girando com Capa do Álbum no Centro */}

@@ -1,6 +1,7 @@
 import { AUTH_TOKEN_KEY, BaseService } from "./BaseService";
 
 const AUTH_ROLE_KEY = "jukebox_jwt_role";
+const DEVICE_ID_KEY = "jukebox_device_id";
 
 function decodeJwtPayload(token) {
   try {
@@ -75,6 +76,19 @@ export class AuthService extends BaseService {
       localStorage.removeItem(AUTH_TOKEN_KEY);
       localStorage.removeItem(AUTH_ROLE_KEY);
     }
+  }
+
+  getOrCreateDeviceId() {
+    if (typeof window === "undefined") return "server-device";
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
   }
 
   getToken() {

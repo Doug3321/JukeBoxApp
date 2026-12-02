@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import QrCodeBox from "../customs/components/QrCodeBox";
+import { getMobileVoteUrl } from "../customs/utils/deviceDetection";
 import { fmtSegundos } from "../customs/utils/formatters";
 
 const TEMPO_VOTACAO_SEGUNDOS = 20;
@@ -113,17 +115,22 @@ export default function GenreSelectionView({
           </div>
         </div>
 
-        {/* Cronômetro de 20 segundos da votação */}
-        <div
-          className={`jk-timer-box ${tempoCritico ? "is-urgent" : ""} ${
-            exibindoVotos ? "is-done" : ""
-          }`}
-          data-cy="genre-vote-timer"
-        >
-          <span className="jk-timer-label">
-            {exibindoVotos ? "Votação encerrada" : "Tempo para votar"}
-          </span>
-          <span className="jk-timer-value">{fmtSegundos(tempoRestante)}</span>
+        <div className="jk-genre-header-right">
+          {/* QR Code compacto para votar pelo celular já na abertura da Tela 2 */}
+          <QrCodeBox url={getMobileVoteUrl()} size={56} label="" compact />
+
+          {/* Cronômetro de 20 segundos da votação */}
+          <div
+            className={`jk-timer-box ${tempoCritico ? "is-urgent" : ""} ${
+              exibindoVotos ? "is-done" : ""
+            }`}
+            data-cy="genre-vote-timer"
+          >
+            <span className="jk-timer-label">
+              {exibindoVotos ? "Votação encerrada" : "Tempo para votar"}
+            </span>
+            <span className="jk-timer-value">{fmtSegundos(tempoRestante)}</span>
+          </div>
         </div>
       </header>
 

@@ -53,6 +53,12 @@ class WebSocketClientObserver(JukeboxObserver):
     async def notificar(self, evento: dict[str, Any]) -> None:
         await self._websocket.send_json(evento)
 
+    async def fechar(self) -> None:
+        try:
+            await self._websocket.close(code=1000)
+        except Exception:
+            pass
+
 
 class JukeboxEventHub:
     """Subject (GoF Observer): mantém a lista de observadores (TVs e celulares) e faz broadcast."""
@@ -60,12 +66,21 @@ class JukeboxEventHub:
     def __init__(self) -> None:
         self._observers: dict[str, JukeboxObserver] = {}
 
-    def inscrever(self, observer: JukeboxObserver) -> int:
+    def inscrever(self, observer: JukeboxObserver) -> tuple[JukeboxObserver | None, int]:
+        """Inscreve observador deduplicando por client_id (evita usuários fantasmas)."""
+        anterior = self._observers.get(observer.client_id)
         self._observers[observer.client_id] = observer
-        return self.contar_celulares()
+        return anterior, self.contar_celulares()
 
-    def desinscrever(self, client_id: str) -> int:
-        self._observers.pop(client_id, None)
+    def desinscrever(
+        self,
+        client_id: str,
+        observer: JukeboxObserver | None = None,
+    ) -> int:
+        """Remove observador somente se ainda for a mesma instância ativa."""
+        atual = self._observers.get(client_id)
+        if atual is not None and (observer is None or atual is observer):
+            self._observers.pop(client_id, None)
         return self.contar_celulares()
 
     def contar_celulares(self) -> int:

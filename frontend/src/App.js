@@ -2,12 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import YouTubeAudioPlayer from "./customs/components/YouTubeAudioPlayer";
 import { useDeviceContext } from "./customs/utils/deviceDetection";
 import { jukeboxService } from "./services/jukeboxService";
-import {
-  GENRE_SELECTION_SETS,
-  NOW_PLAYING_MOCK,
-  TRACK_OPTIONS_MOCK,
-  VOTE_RESULT_MOCK,
-} from "./services/mock/jukeboxMock";
 import AdminLoginModal from "./views/AdminLoginModal";
 import DashboardView from "./views/DashboardView";
 import GenreSelectionView from "./views/GenreSelectionView";
@@ -16,9 +10,10 @@ import PlayerView from "./views/PlayerView";
 import VoteResultView from "./views/VoteResultView";
 
 /**
- * Orquestrador principal das 5 telas da JukeBox:
- * - Dispositivos móveis (ou /votar no celular): abre exclusivamente a Tela 5 (MobileVoteView).
- * - Desktop / TV: abre as Telas 1..4 sincronizadas em tempo real via WebSocket Observer.
+ * Orquestrador final das 5 telas da JukeBox:
+ * - Dispositivo móvel (ou /votar no celular): abre exclusivamente a Tela 5 (MobileVoteView).
+ * - Desktop / TV: inicia sempre na Tela 2 (Escolha de Gênero) -> Tela 3 (Resultado +
+ *   pré-carregamento da música na API/YouTube) -> Tela 1 (Player tocando a música votada).
  */
 export default function App() {
   const { isMobile, isVoteRoute, isPreviewParam } = useDeviceContext();
@@ -42,7 +37,7 @@ export default function App() {
     );
   }
 
-  // 3) Pré-visualização simulada da Tela 5 no desktop (para testes / apresentação)
+  // 3) Pré-visualização simulada apenas se acessada explicitamente (?preview=mobile)
   if (isPreviewParam || simularMobile) {
     return (
       <MobileVoteView
@@ -58,20 +53,19 @@ export default function App() {
     );
   }
 
-  return <JukeboxTvApp onAbrirSimuladorMobile={() => setSimularMobile(true)} />;
+  return <JukeboxTvApp />;
 }
 
-function JukeboxTvApp({ onAbrirSimuladorMobile }) {
-  const [telaAtual, setTelaAtual] = useState("player");
+function JukeboxTvApp() {
+  // Ao iniciar do zero, o aplicativo sempre começa na Tela 2 (Escolha de Gênero)
+  const [telaAtual, setTelaAtual] = useState("genres");
   const [loginAdmAberto, setLoginAdmAberto] = useState(false);
-  const [acelerarSinal, setAcelerarSinal] = useState(0);
-  const [statusFeedback, setStatusFeedback] = useState("");
-  const [carregandoGeneros, setCarregandoGeneros] = useState(false);
-  const [somLiberado, setSomLiberado] = useState(false);
+  const [somLiberado, setSomLiberado] = useState(true);
+  const [carregandoInicial, setCarregandoInicial] = useState(true);
 
   const [estado, setEstado] = useState({
     apiConectada: false,
-    telaAtiva: "player",
+    telaAtiva: "genres",
     usuariosConectados: 10,
     celularesConectados: 0,
     rodadaPlayerId: 1,
@@ -82,22 +76,19 @@ function JukeboxTvApp({ onAbrirSimuladorMobile }) {
     totalVotosRodadaPlayer: 0,
     totalVotosGeneros: 0,
     todosVotaramGenero: false,
-    musicaAtual: NOW_PLAYING_MOCK,
+    musicaAtual: null,
     proximaMusicaDefinida: null,
-    opcoesMusicas: TRACK_OPTIONS_MOCK,
-    generosExibidos: GENRE_SELECTION_SETS[0],
-    resultadoVotacao: VOTE_RESULT_MOCK,
+    opcoesMusicas: [],
+    generosExibidos: [],
+    resultadoVotacao: null,
   });
 
-  const avisar = useCallback((msg) => {
-    setStatusFeedback(msg);
-  }, []);
+  const finalizePromiseRef = useRef(null);
+  const telaAtualRef = useRef(telaAtual);
+  telaAtualRef.current = telaAtual;
 
-  useEffect(() => {
-    if (!statusFeedback) return undefined;
-    const t = setTimeout(() => setStatusFeedback(""), 3200);
-    return () => clearTimeout(t);
-  }, [statusFeedback]);
+  const musicaAtualRef = useRef(estado.musicaAtual);
+  musicaAtualRef.current = estado.musicaAtual;
 
   const aplicarSnapshot = useCallback((snap) => {
     if (!snap) return;
@@ -112,63 +103,45 @@ function JukeboxTvApp({ onAbrirSimuladorMobile }) {
     }));
   }, []);
 
-  const reportarEventoPlayer = useCallback(
-    (snap, fallbackMsg) => {
-      if (snap.eventoRodada === "mudar_genero") {
-        setTelaAtual("genres");
-        avisar("Mudar Gênero venceu! Abrindo votação de gêneros.");
-      } else if (snap.eventoRodada === "novas_musicas") {
-        avisar("Mais Músicas venceu! Novas faixas geradas e votos resetados.");
-      } else if (snap.eventoRodada === "campea_definida" && snap.proximaMusicaDefinida) {
-        avisar(`Campeã definida: ${snap.proximaMusicaDefinida.titulo} (aguardando faixa atual terminar)`);
-      } else if (snap.eventoRodada === "nova_faixa_iniciada" && snap.musicaAtual) {
-        avisar(`Iniciando campeã: ${snap.musicaAtual.titulo}`);
-      } else if (snap.eventoRodada === "voto_cancelado") {
-        avisar("Um participante desistiu do voto.");
-      } else if (fallbackMsg) {
-        avisar(fallbackMsg);
-      }
-    },
-    [avisar]
-  );
-
-  // Carga inicial via Back-End real (ou fallback Mock se o servidor estiver desligado)
+  // Garante sempre API Real e carrega o estado inicial (começando na Tela 2)
   useEffect(() => {
-    jukeboxService.getState(false).then((snap) => {
+    jukeboxService.setUseMock(false);
+    let ativo = true;
+
+    jukeboxService.getState(true).then((snap) => {
+      if (!ativo) return;
       aplicarSnapshot(snap);
-      if (snap?.apiConectada) {
-        avisar("Conectado ao Back-End + YouTube Music");
+      // Se o backend já tiver uma faixa tocando na Tela 1, acompanha; do zero inicia na Tela 2
+      if (snap?.telaAtiva === "player" && snap?.musicaAtual) {
+        setTelaAtual("player");
+      } else {
+        setTelaAtual("genres");
       }
+      setCarregandoInicial(false);
     });
-  }, [aplicarSnapshot, avisar]);
 
-  const telaAtualRef = useRef(telaAtual);
-  telaAtualRef.current = telaAtual;
+    return () => {
+      ativo = false;
+    };
+  }, [aplicarSnapshot]);
 
-  // Inscrição WebSocket Observer da TV: recebe votos, desistências e presença dos celulares ao vivo
+  // Inscrição WebSocket Observer da TV: recebe votos, desistências e mudanças de tela dos celulares
   useEffect(() => {
     const disconnect = jukeboxService.connectRealtime("tv", (snap, evento) => {
       aplicarSnapshot(snap);
       if (telaAtualRef.current === "dashboard") return;
 
-      if (evento === "mudar_genero" || (snap.telaAtiva === "genres" && telaAtualRef.current === "player")) {
+      if (
+        evento === "mudar_genero" ||
+        (snap.telaAtiva === "genres" && telaAtualRef.current === "player")
+      ) {
         setTelaAtual("genres");
-        avisar("Celulares votaram para Mudar Gênero!");
-      } else if (evento === "novas_musicas") {
-        avisar("Mais Músicas venceu! Novas opções geradas.");
-      } else if (evento === "novos_generos") {
-        avisar("Mais Gêneros venceu! Lista atualizada e timer reiniciado.");
-      } else if (evento === "campea_definida" && snap.proximaMusicaDefinida) {
-        avisar(`Próxima definida: ${snap.proximaMusicaDefinida.titulo}`);
       }
     });
     return disconnect;
-  }, [aplicarSnapshot, avisar]);
+  }, [aplicarSnapshot]);
 
-  const musicaAtualRef = useRef(estado.musicaAtual);
-  musicaAtualRef.current = estado.musicaAtual;
-
-  // Avança barra de progresso localmente quando não há YouTube Player conduzindo o tempo
+  // Fallback de progresso local apenas se uma faixa não tiver videoId do YouTube
   useEffect(() => {
     if (telaAtual !== "player") return undefined;
 
@@ -179,145 +152,166 @@ function JukeboxTvApp({ onAbrirSimuladorMobile }) {
       const snap = await jukeboxService.tickProgress(1, atual);
       if (snap) {
         aplicarSnapshot(snap);
-        reportarEventoPlayer(snap);
       } else {
         setEstado((prev) => ({
           ...prev,
-          musicaAtual: {
-            ...prev.musicaAtual,
-            tempoAtualSegundos: Math.min(
-              prev.musicaAtual.duracaoSegundos,
-              (prev.musicaAtual.tempoAtualSegundos || 0) + 1
-            ),
-          },
+          musicaAtual: prev.musicaAtual
+            ? {
+                ...prev.musicaAtual,
+                tempoAtualSegundos: Math.min(
+                  prev.musicaAtual.duracaoSegundos,
+                  (prev.musicaAtual.tempoAtualSegundos || 0) + 1
+                ),
+              }
+            : null,
         }));
       }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [telaAtual, aplicarSnapshot, reportarEventoPlayer]);
+  }, [telaAtual, aplicarSnapshot]);
 
-  const handleYouTubeProgress = useCallback((tempoAtualSegundos, duracaoReal) => {
+  const handleYouTubeProgress = useCallback((tempoAtualSegundos, duracaoSegundos) => {
     jukeboxService.syncElapsed(tempoAtualSegundos);
-    setEstado((prev) => ({
-      ...prev,
-      musicaAtual: {
-        ...prev.musicaAtual,
-        tempoAtualSegundos,
-        duracaoSegundos: duracaoReal || prev.musicaAtual.duracaoSegundos,
-      },
-    }));
+    setEstado((prev) => {
+      if (!prev.musicaAtual) return prev;
+      return {
+        ...prev,
+        musicaAtual: {
+          ...prev.musicaAtual,
+          tempoAtualSegundos,
+          duracaoSegundos: duracaoSegundos || prev.musicaAtual.duracaoSegundos,
+        },
+      };
+    });
   }, []);
 
   const handleVotarMusica = useCallback(
     async (item) => {
       const snap = await jukeboxService.voteTrack(item.id);
       aplicarSnapshot(snap);
-      reportarEventoPlayer(
-        snap,
-        `Voto (${snap.totalVotosRodadaPlayer}/${snap.usuariosConectados}) em #${item.numero}`
-      );
     },
-    [aplicarSnapshot, reportarEventoPlayer]
+    [aplicarSnapshot]
   );
 
   const handleVotarMaisMusicas = useCallback(async () => {
     const snap = await jukeboxService.voteMoreGenreTracks();
     aplicarSnapshot(snap);
-    reportarEventoPlayer(
-      snap,
-      `Voto em Mais Músicas (${snap.totalVotosRodadaPlayer}/${snap.usuariosConectados})`
-    );
-  }, [aplicarSnapshot, reportarEventoPlayer]);
+  }, [aplicarSnapshot]);
 
   const handleMusicaTerminou = useCallback(async () => {
     const snap = await jukeboxService.songEnded();
     if (!snap) return;
     aplicarSnapshot(snap);
-    reportarEventoPlayer(snap);
-  }, [aplicarSnapshot, reportarEventoPlayer]);
+  }, [aplicarSnapshot]);
 
   const handleIrParaGeneros = useCallback(async () => {
-    setCarregandoGeneros(true);
     setTelaAtual("genres");
     const snap = await jukeboxService.openGenreSelection();
     aplicarSnapshot(snap);
-    setCarregandoGeneros(false);
   }, [aplicarSnapshot]);
 
   const handleVotarGenero = useCallback(
     async (item) => {
       const snap = await jukeboxService.voteGenre(item.genero);
       aplicarSnapshot(snap);
-      if (snap.todosVotaramGenero) {
-        avisar(`Todos votaram (${snap.usuariosConectados}/${snap.usuariosConectados}) · encerrando contagem!`);
-      } else {
-        avisar(`Voto (${snap.totalVotosGeneros}/${snap.usuariosConectados}) em ${item.genero}`);
-      }
-    },
-    [aplicarSnapshot, avisar]
-  );
-
-  const handleMaisGeneros = useCallback(async () => {
-    setCarregandoGeneros(true);
-    const snap = await jukeboxService.nextGenrePage();
-    aplicarSnapshot(snap);
-    setCarregandoGeneros(false);
-    avisar("Lista atualizada · timer reiniciado para 00:20");
-  }, [aplicarSnapshot, avisar]);
-
-  const handleEncerrarVotacao = useCallback(
-    async (vencedor) => {
-      const snap = await jukeboxService.finalizeGenreVoting(vencedor);
-      aplicarSnapshot(snap);
-      setTelaAtual("result");
     },
     [aplicarSnapshot]
   );
 
-  const handleVoltarPlayer = useCallback(() => {
-    setTelaAtual("player");
-    jukeboxService.setActiveScreen("player").then((snap) => {
-      if (snap) aplicarSnapshot(snap);
-    });
+  const handleMaisGeneros = useCallback(async () => {
+    const snap = await jukeboxService.nextGenrePage();
+    aplicarSnapshot(snap);
   }, [aplicarSnapshot]);
 
-  const handleSimularVotos = async (alvo = "tracks") => {
-    const snap = await jukeboxService.simulateMobileVotes(telaAtual, 5, alvo);
-    aplicarSnapshot(snap);
-    if (telaAtual === "player") {
-      reportarEventoPlayer(
-        snap,
-        `Votos simulados: ${snap.totalVotosRodadaPlayer}/${snap.usuariosConectados}`
+  // Ao encerrar a Tela 2: entra IMEDIATAMENTE na Tela 3 (5s) e usa esse tempo
+  // para buscar o video_id/capa na API e já pré-carregar o áudio no YouTube Player!
+  const handleEncerrarVotacao = useCallback(
+    (vencedor) => {
+      const totalVotos = (estado.generosExibidos || []).reduce(
+        (acc, g) => acc + (g.votos || 0),
+        0
       );
-    } else if (telaAtual === "genres") {
-      if (snap.todosVotaramGenero) {
-        avisar(`Quórum total (${snap.usuariosConectados}/${snap.usuariosConectados}) · pulando timer!`);
-      } else {
-        avisar(`Votos simulados: ${snap.totalVotosGeneros}/${snap.usuariosConectados}`);
-      }
-    }
-  };
 
-  const handleAlternarFonte = async () => {
-    const proximoMock = !jukeboxService.useMock;
-    jukeboxService.setUseMock(proximoMock);
-    const snap = await jukeboxService.getState(telaAtual === "genres");
-    aplicarSnapshot(snap);
-    avisar(snap.apiConectada ? "Conectado à API Real (FastAPI)" : "Usando Mock local");
-  };
+      if (vencedor) {
+        setEstado((prev) => ({
+          ...prev,
+          telaAtiva: "result",
+          resultadoVotacao: {
+            generoEscolhido: vencedor.genero,
+            corGenero: vencedor.cor,
+            musicaEscolhida: vencedor.musica,
+            artista: vencedor.artista,
+            album: vencedor.album,
+            votosVencedor: vencedor.votos || 0,
+            totalVotos: Math.max(totalVotos, vencedor.votos || 0),
+            capaUrl: vencedor.capaUrl || null,
+          },
+        }));
+      }
+
+      setTelaAtual("result");
+
+      // Baixa/enriquece a faixa vencedora na API enquanto a Tela 3 fica exibida por 5s
+      const promessa = jukeboxService
+        .finalizeGenreVoting(vencedor)
+        .then((snap) => {
+          aplicarSnapshot(snap);
+          return snap;
+        })
+        .catch(() => null);
+
+      finalizePromiseRef.current = promessa;
+    },
+    [aplicarSnapshot, estado.generosExibidos]
+  );
+
+  // Ao fim dos 5s da Tela 3: garante que o pré-carregamento terminou e inicia a Tela 1 tocando!
+  const handleVoltarPlayer = useCallback(async () => {
+    if (finalizePromiseRef.current) {
+      await finalizePromiseRef.current;
+      finalizePromiseRef.current = null;
+    }
+
+    if (!musicaAtualRef.current) {
+      const snap = await jukeboxService.getState(false);
+      aplicarSnapshot(snap);
+    }
+
+    if (musicaAtualRef.current) {
+      setTelaAtual("player");
+      jukeboxService.setActiveScreen("player").then((snap) => {
+        if (snap) aplicarSnapshot(snap);
+      });
+    } else {
+      setTelaAtual("genres");
+    }
+  }, [aplicarSnapshot]);
 
   const handleEntrarDashboard = () => {
     setLoginAdmAberto(false);
     setTelaAtual("dashboard");
   };
 
-  const votosAtuais =
-    telaAtual === "genres" ? estado.totalVotosGeneros : estado.totalVotosRodadaPlayer;
+  if (carregandoInicial) {
+    return (
+      <div className="jk-screen jk-screen-center">
+        <div className="jk-brand">
+          <span className="jk-brand-icon" aria-hidden="true">
+            🎵
+          </span>
+          <span className="jk-brand-title">
+            JUKE<span>BOX</span>
+          </span>
+        </div>
+        <p className="muted">Preparando a JukeBox...</p>
+      </div>
+    );
+  }
 
   return (
     <>
-      {/* Player invisível oficial do YouTube Music quando houver videoId real */}
+      {/* Player oficial do YouTube Music: pré-carrega durante a Tela 3 e toca na Tela 1 */}
       <YouTubeAudioPlayer
         videoId={estado.musicaAtual?.videoId}
         ativo={telaAtual === "player"}
@@ -326,137 +320,13 @@ function JukeboxTvApp({ onAbrirSimuladorMobile }) {
         onEnded={handleMusicaTerminou}
       />
 
-      {/* Barra discreta de status da API, som e controles de teste */}
-      <nav className="jk-preview-bar" aria-label="Navegação e status da API">
-        <button
-          type="button"
-          className={`jk-api-pill ${estado.apiConectada ? "is-online" : "is-mock"}`}
-          onClick={handleAlternarFonte}
-          title="Clique para alternar entre API Real (FastAPI) e Mock local"
-        >
-          {estado.apiConectada ? "🟢 API Real" : "🟡 Mock"}
-        </button>
-
-        <button
-          type="button"
-          className={telaAtual === "player" ? "active" : ""}
-          onClick={handleVoltarPlayer}
-        >
-          Tela 1 · Player
-        </button>
-        <button
-          type="button"
-          className={telaAtual === "genres" ? "active" : ""}
-          onClick={handleIrParaGeneros}
-        >
-          Tela 2 · Gêneros
-        </button>
-        <button
-          type="button"
-          className={telaAtual === "result" ? "active" : ""}
-          onClick={() => {
-            setTelaAtual("result");
-            jukeboxService.setActiveScreen("result");
-          }}
-        >
-          Tela 3 · Resultado
-        </button>
-        <button
-          type="button"
-          className={telaAtual === "dashboard" ? "active" : ""}
-          onClick={() => setLoginAdmAberto(true)}
-        >
-          Tela 4 · ADM
-        </button>
-        <button
-          type="button"
-          className="jk-preview-sim"
-          onClick={onAbrirSimuladorMobile}
-          title="Abrir pré-visualização da 5ª Tela exclusiva para celulares (/votar)"
-          data-cy="preview-mobile-screen"
-        >
-          📱 Tela 5 · Celular
-        </button>
-
-        {estado.musicaAtual?.videoId && telaAtual === "player" && (
-          <button
-            type="button"
-            className="jk-preview-sim"
-            onClick={() => setSomLiberado((s) => !s)}
-          >
-            {somLiberado ? "🔊 Som ON" : "🔇 Ativar Som"}
-          </button>
-        )}
-
-        {telaAtual === "player" && (
-          <>
-            <span className="jk-preview-sep" aria-hidden="true" />
-            <span className="jk-preview-label">
-              👥 {votosAtuais}/{estado.usuariosConectados}
-            </span>
-            <button
-              type="button"
-              className="jk-preview-sim"
-              onClick={() => handleSimularVotos("tracks")}
-              title="Simula +5 votos nas músicas 1–4"
-            >
-              📱 +5 Músicas
-            </button>
-            <button
-              type="button"
-              className="jk-preview-sim"
-              onClick={() => handleSimularVotos("more_tracks")}
-              title="Simula +5 votos na opção 5 (Mais Músicas do Gênero)"
-            >
-              🔄 +5 Mais
-            </button>
-            <button
-              type="button"
-              className="jk-preview-sim"
-              onClick={handleMusicaTerminou}
-              title="Simula o término da música atual para iniciar a campeã"
-            >
-              ⏭ Fim da Música
-            </button>
-          </>
-        )}
-
-        {telaAtual === "genres" && (
-          <>
-            <span className="jk-preview-sep" aria-hidden="true" />
-            <span className="jk-preview-label">
-              👥 {votosAtuais}/{estado.usuariosConectados}
-            </span>
-            <button
-              type="button"
-              className="jk-preview-sim"
-              onClick={() => handleSimularVotos("tracks")}
-              title="Simula +5 votos nos gêneros"
-            >
-              📱 +5 Votos
-            </button>
-            <button
-              type="button"
-              className="jk-preview-sim"
-              onClick={() => setAcelerarSinal((n) => n + 1)}
-              title="Pula o cronômetro de 30s para os últimos 3 segundos"
-            >
-              ⏩ Timer → 3s
-            </button>
-          </>
-        )}
-
-        {carregandoGeneros && <span className="jk-preview-toast">Buscando no YouTube Music...</span>}
-        {!carregandoGeneros && statusFeedback && (
-          <span className="jk-preview-toast">{statusFeedback}</span>
-        )}
-      </nav>
-
-      {telaAtual === "player" && (
+      {telaAtual === "player" && estado.musicaAtual && (
         <PlayerView
           musicaAtual={estado.musicaAtual}
           proximaMusicaDefinida={estado.proximaMusicaDefinida}
           opcoesMusicas={estado.opcoesMusicas}
+          somLiberado={somLiberado}
+          onToggleSom={() => setSomLiberado((s) => !s)}
           onVotarMusica={handleVotarMusica}
           onVotarMaisMusicas={handleVotarMaisMusicas}
           onIrParaGeneros={handleIrParaGeneros}
@@ -472,11 +342,10 @@ function JukeboxTvApp({ onAbrirSimuladorMobile }) {
           onVotarGenero={handleVotarGenero}
           onEncerrarVotacao={handleEncerrarVotacao}
           onMaisGeneros={handleMaisGeneros}
-          acelerarSinal={acelerarSinal}
         />
       )}
 
-      {telaAtual === "result" && (
+      {telaAtual === "result" && estado.resultadoVotacao && (
         <VoteResultView
           resultado={estado.resultadoVotacao}
           onVoltarPlayer={handleVoltarPlayer}

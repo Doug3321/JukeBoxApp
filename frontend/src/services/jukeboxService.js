@@ -588,18 +588,20 @@ export class JukeboxService extends BaseService {
 
   _buildWebSocketUrl(clientType = "tv") {
     const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+    const deviceId = encodeURIComponent(authService.getOrCreateDeviceId());
+    const qs = `client=${clientType}&device_id=${deviceId}`;
     if (apiUrl.startsWith("http://") || apiUrl.startsWith("https://")) {
       const wsBase = apiUrl.replace(/^http/i, "ws").replace(/\/$/, "");
-      return `${wsBase}/jukebox/ws?client=${clientType}`;
+      return `${wsBase}/jukebox/ws?${qs}`;
     }
     const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const cleanPath = apiUrl.startsWith("/") ? apiUrl.replace(/\/$/, "") : `/${apiUrl}`;
-    return `${wsProto}//${window.location.host}${cleanPath}/jukebox/ws?client=${clientType}`;
+    return `${wsProto}//${window.location.host}${cleanPath}/jukebox/ws?${qs}`;
   }
 
   /**
    * Inscreve o cliente (TV ou celular) no canal Observer via WebSocket em tempo real.
-   * Reconecta automaticamente se a rede oscilar.
+   * Deduplica por device_id persistente (sem usuários fantasmas) e reconecta automaticamente.
    */
   connectRealtime(clientType = "tv", onStateUpdate, onConnectionChange) {
     if (this.useMock || typeof WebSocket === "undefined") {
@@ -612,8 +614,24 @@ export class JukeboxService extends BaseService {
     let reconnectTimer = null;
     let pingTimer = null;
 
+    const cleanupSocket = () => {
+      if (pingTimer) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // noop
+        }
+        ws = null;
+      }
+    };
+
     const connect = () => {
       if (closedByCaller || this.useMock) return;
+      cleanupSocket();
       try {
         ws = new WebSocket(this._buildWebSocketUrl(clientType));
       } catch {
@@ -621,16 +639,19 @@ export class JukeboxService extends BaseService {
         return;
       }
 
-      ws.onopen = () => {
+      const currentWs = ws;
+
+      currentWs.onopen = () => {
+        if (currentWs !== ws) return;
         if (onConnectionChange) onConnectionChange(true);
         pingTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send("ping");
+          if (currentWs.readyState === WebSocket.OPEN) {
+            currentWs.send("ping");
           }
-        }, 25000);
+        }, 15000);
       };
 
-      ws.onmessage = (event) => {
+      currentWs.onmessage = (event) => {
         if (event.data === "pong") return;
         try {
           const msg = JSON.parse(event.data);
@@ -651,34 +672,48 @@ export class JukeboxService extends BaseService {
         }
       };
 
-      ws.onclose = () => {
-        if (pingTimer) clearInterval(pingTimer);
+      currentWs.onclose = () => {
+        if (currentWs !== ws) return;
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
         if (onConnectionChange) onConnectionChange(false);
         if (!closedByCaller && !this.useMock) {
           reconnectTimer = setTimeout(connect, 2500);
         }
       };
 
-      ws.onerror = () => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.close();
+      currentWs.onerror = () => {
+        if (currentWs.readyState === WebSocket.OPEN) {
+          currentWs.close();
         }
       };
     };
+
+    const handlePageHide = () => {
+      cleanupSocket();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && !closedByCaller) {
+        if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+          connect();
+        }
+      }
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     connect();
 
     return () => {
       closedByCaller = true;
-      if (pingTimer) clearInterval(pingTimer);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) {
-        try {
-          ws.close();
-        } catch {
-          // noop
-        }
-      }
+      cleanupSocket();
     };
   }
 
