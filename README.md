@@ -22,7 +22,7 @@ Pronto! O banco com as músicas já sobe carregado automaticamente:
 
 ## 👥 Integrantes (Grupo 7)
 
-- **Douglas Briel**
+- **Douglas Gabriel**
 - **Alexandre Lyra**
 - **Mateus Anselmo**
 - **Hélio Arruda**
