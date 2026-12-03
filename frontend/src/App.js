@@ -124,9 +124,7 @@ function JukeboxTvApp() {
     await authService.renewGuestSession().catch(() => null);
   }, []);
 
-  // Garante sempre API Real e carrega o estado inicial (começando na Tela 2)
   useEffect(() => {
-    jukeboxService.setUseMock(false);
     let ativo = true;
 
     jukeboxService.getState(true).then((snap) => {

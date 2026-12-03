@@ -150,7 +150,7 @@ function MobileOptionCard({
  * - Botão "✕" direto na opção escolhida para desistir do voto.
  * - Não exibe a música que está tocando agora.
  */
-export default function MobileVoteView({ modoSimulado = false, onSairSimulacao }) {
+export default function MobileVoteView() {
   const [estado, setEstado] = useState(null);
   const [wsConectado, setWsConectado] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -288,11 +288,8 @@ export default function MobileVoteView({ modoSimulado = false, onSairSimulacao }
       ? "RESULTADO"
       : estado?.generoAtual || "ROCK";
 
-  const conteudo = (
-    <div
-      className={`jk-mobile-shell ${modoSimulado ? "is-simulated" : ""}`}
-      data-cy="screen-mobile-vote"
-    >
+  return (
+    <div className="jk-mobile-shell" data-cy="screen-mobile-vote">
       {/* Cabeçalho ultrafino — nunca exibe a música tocando agora */}
       <header className="jk-mobile-header">
         <div className="jk-mobile-brand">
@@ -465,22 +462,4 @@ export default function MobileVoteView({ modoSimulado = false, onSairSimulacao }
       </main>
     </div>
   );
-
-  if (modoSimulado) {
-    return (
-      <div className="jk-phone-simulator-stage">
-        <div className="jk-phone-simulator-topbar">
-          <span>📱 Pré-visualização da 5ª Tela (Exclusiva para Celulares)</span>
-          {onSairSimulacao && (
-            <button type="button" className="jk-btn-ghost" onClick={onSairSimulacao}>
-              ← Voltar para a TV
-            </button>
-          )}
-        </div>
-        <div className="jk-phone-frame">{conteudo}</div>
-      </div>
-    );
-  }
-
-  return conteudo;
 }

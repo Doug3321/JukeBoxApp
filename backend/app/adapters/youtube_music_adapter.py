@@ -1,9 +1,4 @@
-"""Adapter concreto para a API do YouTube Music (ytmusicapi).
-
-Responsabilidade (Padrão Adapter + SRP):
-- Consultar o YouTube Music com limite rígido de resultados e cache TTL para agir rápido.
-- Traduzir o JSON retornado pelo YouTube Music para a entidade de domínio `Musica`.
-"""
+"""Adapter concreto para a API do YouTube Music (`ytmusicapi`)."""
 from dataclasses import replace
 import re
 import time

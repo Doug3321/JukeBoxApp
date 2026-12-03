@@ -30,7 +30,6 @@ export default function GenreSelectionView({
   onVotarGenero,
   onEncerrarVotacao,
   onMaisGeneros,
-  acelerarSinal = 0,
 }) {
   const [tempoRestante, setTempoRestante] = useState(TEMPO_VOTACAO_SEGUNDOS);
   const [exibindoVotos, setExibindoVotos] = useState(false);
@@ -45,21 +44,12 @@ export default function GenreSelectionView({
     );
   }, [generosExibidos, vencedorFixado]);
 
-  // Se todos os usuários conectados já votaram, pula o timer imediatamente
   useEffect(() => {
     if (todosVotaram && !exibindoVotos) {
       setTempoRestante(0);
     }
   }, [todosVotaram, exibindoVotos]);
 
-  // Atalho de teste (mock): acelera o cronômetro para 3 segundos restantes
-  useEffect(() => {
-    if (acelerarSinal > 0 && !exibindoVotos) {
-      setTempoRestante(3);
-    }
-  }, [acelerarSinal, exibindoVotos]);
-
-  // Cronômetro regressivo de 20 segundos
   useEffect(() => {
     if (exibindoVotos) return undefined;
 

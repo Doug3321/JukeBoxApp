@@ -8,9 +8,14 @@ venv/
 .coverage
 htmlcov/
 
+# Node / Build
+node_modules/
+dist/
+
 # Environment & local secrets
 .env
 .env.local
+backend/.env
 
 # OS / Editor
 .DS_Store

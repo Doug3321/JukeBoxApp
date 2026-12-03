@@ -10,7 +10,6 @@ from app.repositories import get_musica_repository
 from app.schemas.jukebox_schema import (
     BuscaYoutubeResponseDTO,
     JukeboxStateDTO,
-    SimularVotosRequestDTO,
     TelaAtivaRequestDTO,
     VotoGeneroRequestDTO,
 )
@@ -200,22 +199,6 @@ def finalizar_votacao_genero(
     genero = payload.genero if payload else None
     estado = svc.finalizar_votacao_genero(genero_forcado=genero, user_id=user["login"])
     _notificar_observers(svc, evento="genre_finalized")
-    return estado
-
-
-@router.post("/simulate-votes", response_model=JukeboxStateDTO)
-def simular_votos(
-    payload: SimularVotosRequestDTO,
-    user: dict = Depends(auth_middleware),
-    svc: JukeboxService = Depends(get_service),
-):
-    estado = svc.simular_votos(
-        tela=payload.tela,
-        quantidade=payload.quantidade,
-        alvo=payload.alvo,
-        user_id=user["login"],
-    )
-    _notificar_observers(svc, evento=estado.evento_rodada or "simulated_votes")
     return estado
 
 

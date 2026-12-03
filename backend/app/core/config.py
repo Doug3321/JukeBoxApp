@@ -31,11 +31,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60
 
-    # Credenciais iniciais de administrador
     ADMIN_LOGIN: str = "juke3321"
     ADMIN_PASSWORD: str = "3321"
 
-    # Limite e cache da API do YouTube Music para agir mais rápido
     YTMUSIC_SEARCH_LIMIT: int = 8
     YTMUSIC_CACHE_TTL_SECONDS: int = 300
 

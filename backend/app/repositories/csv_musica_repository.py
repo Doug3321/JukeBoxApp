@@ -1,7 +1,4 @@
-"""Repositório PROVISÓRIO: lê o dataset.csv do Kaggle e o normaliza em memória
-no mesmo formato do jukebox_db (MUSICA, ARTISTA, ALBUM, GENERO).
-Permite desenvolver o dashboard enquanto o MySQL não está pronto.
-"""
+"""Implementação de MusicaRepository baseada em arquivo CSV para execução local e testes."""
 import csv
 from pathlib import Path
 

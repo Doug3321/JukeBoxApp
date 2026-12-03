@@ -1,96 +1,6 @@
 /* ==========================================================================
-   JukeBox App — Estilos dedicados das Telas 1, 2, 3 e Modal de Login ADM
-   Mantém a identidade visual dark/neon do Dashboard (global.css)
+   JukeBox App — Estilos das Telas 1, 2, 3, 5 e Modal de Login Administrativo
    ========================================================================== */
-
-/* Barra discreta de visualização rápida das 4 telas */
-.jk-preview-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  height: 40px;
-  padding: 0 16px;
-  background: rgba(10, 14, 26, 0.92);
-  border-bottom: 1px solid #162038;
-  backdrop-filter: blur(8px);
-  position: sticky;
-  top: 0;
-  z-index: 300;
-}
-
-.jk-preview-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #64748b;
-  margin-right: 4px;
-}
-
-.jk-preview-bar button {
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: #0f1526;
-  color: #94a3b8;
-  border: 1px solid #1e293b;
-  transition: all 0.18s ease;
-}
-
-.jk-preview-bar button:hover {
-  border-color: #00b0ff;
-  color: #e2e8f0;
-}
-
-.jk-preview-bar button.active {
-  background: linear-gradient(90deg, rgba(0, 176, 255, 0.2), rgba(0, 230, 118, 0.2));
-  border-color: #00e676;
-  color: #f8fafc;
-}
-
-.jk-preview-sep {
-  width: 1px;
-  height: 18px;
-  background: #22304f;
-  margin: 0 2px;
-}
-
-.jk-preview-bar button.jk-preview-sim {
-  border-color: rgba(0, 176, 255, 0.45);
-  color: #7dd3fc;
-  background: rgba(0, 176, 255, 0.08);
-}
-
-.jk-preview-bar button.jk-preview-sim:hover {
-  background: rgba(0, 176, 255, 0.18);
-  color: #ffffff;
-}
-
-.jk-preview-bar button.jk-api-pill.is-online {
-  border-color: rgba(0, 230, 118, 0.5);
-  background: rgba(0, 230, 118, 0.12);
-  color: #00e676;
-}
-
-.jk-preview-bar button.jk-api-pill.is-mock {
-  border-color: rgba(245, 158, 11, 0.5);
-  background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
-}
-
-.jk-preview-toast {
-  font-size: 11px;
-  font-weight: 600;
-  color: #00e676;
-  background: rgba(0, 230, 118, 0.12);
-  border: 1px solid rgba(0, 230, 118, 0.35);
-  padding: 3px 10px;
-  border-radius: 999px;
-  animation: fadeIn 0.2s ease-out;
-}
 
 /* Container padrão das telas da JukeBox */
 .jk-screen {
@@ -558,7 +468,7 @@
 }
 
 /* ==========================================================================
-   TELA 2 — Seleção de Gênero (sem rolagem + cronômetro 01:00 + reveal votos)
+   TELA 2 — Seleção de Gênero (sem rolagem + cronômetro 00:20 + reveal votos)
    ========================================================================== */
 .jk-screen-genres {
   height: 100dvh;
@@ -1345,40 +1255,8 @@
   color: #ffffff;
 }
 
-.jk-phone-simulator-stage {
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 12px;
-  background: radial-gradient(circle at top, #131c33 0%, #070a12 70%);
-}
-
-.jk-phone-simulator-topbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #cbd5e1;
-}
-
-.jk-phone-frame {
-  width: min(390px, 94vw);
-  height: min(760px, calc(100dvh - 72px));
-  border-radius: 34px;
-  border: 6px solid #1e2a45;
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 176, 255, 0.2);
-  background: #080c16;
-}
-
 /* ==========================================================================
-   TELA 5 — VOTAÇÃO EXCLUSIVA MOBILE (Estilo Kahoot, 100% Responsiva, ZERO SCROLL)
+   TELA 5 — VOTAÇÃO EXCLUSIVA MOBILE (100% Responsiva, ZERO SCROLL)
    ========================================================================== */
 .jk-mobile-shell {
   height: 100dvh;
@@ -1401,12 +1279,6 @@
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
-}
-
-.jk-mobile-shell.is-simulated {
-  height: 100%;
-  max-height: 100%;
-  padding: 12px;
 }
 
 .jk-mobile-header {

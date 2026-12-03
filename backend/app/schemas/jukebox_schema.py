@@ -37,14 +37,8 @@ class TelaAtivaRequestDTO(BaseModel):
     tela: str = Field(..., pattern="^(player|genres|result)$")
 
 
-class SimularVotosRequestDTO(BaseModel):
-    tela: str = Field("player", pattern="^(player|genres)$")
-    quantidade: int = Field(5, ge=1, le=20)
-    alvo: str | None = Field(None, pattern="^(tracks|more_tracks)$")
-
-
 class MeuVotoDTO(BaseModel):
-    tipo: str  # "track" | "more_tracks" | "change_genre" | "genre" | "more_genres"
+    tipo: str
     valor: str
     label: str
 

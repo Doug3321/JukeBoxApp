@@ -4,8 +4,7 @@ const MOBILE_UA_REGEX =
   /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i;
 
 /**
- * Detecta se o acesso atual vem de um dispositivo móvel (celular / smartphone).
- * Combina User-Agent, User-Agent Client Hints e media query de toque + largura.
+ * Detecta se o acesso atual vem de um dispositivo móvel.
  */
 export function isMobileDevice() {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
@@ -35,25 +34,15 @@ export function isVotePathname() {
   return path === "/votar" || path === "/mobile";
 }
 
-export function hasMobilePreviewParam() {
-  if (typeof window === "undefined") return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get("preview") === "mobile";
-}
-
 export function getMobileVoteUrl() {
   if (typeof window === "undefined") return "/votar";
   return `${window.location.origin}/votar`;
 }
 
-/**
- * Hook reativo que identifica o dispositivo (celular vs desktop/TV) e a rota atual.
- */
 export function useDeviceContext() {
   const [context, setContext] = useState(() => ({
     isMobile: isMobileDevice(),
     isVoteRoute: isVotePathname(),
-    isPreviewParam: hasMobilePreviewParam(),
   }));
 
   useEffect(() => {
@@ -61,7 +50,6 @@ export function useDeviceContext() {
       setContext({
         isMobile: isMobileDevice(),
         isVoteRoute: isVotePathname(),
-        isPreviewParam: hasMobilePreviewParam(),
       });
     };
 

@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { authService } from "../services/authService";
 
-const FALLBACK_ADMIN_LOGIN = "juke3321";
-const FALLBACK_ADMIN_PASS = "3321";
-
 /**
- * Modal de Autenticação de Administrador.
- * Valida login e senha via `POST /api/auth/login` (JWT Bearer + RBAC).
- * Exibe sempre "Credenciais inválidas." em qualquer falha de autenticação.
+ * Modal de Autenticação de Administrador via JWT Bearer + RBAC (`POST /api/auth/login`).
  */
 export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard }) {
   const [login, setLogin] = useState("");
@@ -46,22 +41,8 @@ export default function AdminLoginModal({ aberto, onFechar, onEntrarDashboard })
       setLogin("");
       setSenha("");
       onEntrarDashboard({ login: res.login, role: res.role });
-    } catch (err) {
-      // Se o backend respondeu (401/403/422), rejeita com mensagem genérica
-      if (err?.response) {
-        setErro("Credenciais inválidas.");
-        return;
-      }
-
-      // Fallback offline (quando o servidor backend ainda não está rodando)
-      if (loginLimpo === FALLBACK_ADMIN_LOGIN && senha === FALLBACK_ADMIN_PASS) {
-        setErro("");
-        setLogin("");
-        setSenha("");
-        onEntrarDashboard({ login: loginLimpo, role: "admin", offline: true });
-      } else {
-        setErro("Credenciais inválidas.");
-      }
+    } catch {
+      setErro("Credenciais inválidas.");
     } finally {
       setCarregando(false);
     }

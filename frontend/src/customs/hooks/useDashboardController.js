@@ -1,7 +1,3 @@
-/**
- * Controller: orquestra estado + chamadas ao service.
- * A View só consome o que este hook expõe (dados, filtros e ações).
- */
 import { useCallback, useEffect, useState } from "react";
 import { dashboardService } from "../../services/dashboardService";
 
@@ -23,31 +19,20 @@ export function useDashboardController() {
     cantores: [],
   });
 
-  // Estado do Cantor selecionado
   const [cantorSelecionado, setCantorSelecionado] = useState("");
   const [cantorDetalhe, setCantorDetalhe] = useState(null);
   const [carregandoCantor, setCarregandoCantor] = useState(false);
 
-  // Estados de Modais CRUD
   const [modalCriarAberto, setModalCriarAberto] = useState(false);
   const [modalAtualizarAberto, setModalAtualizarAberto] = useState(false);
   const [itemParaAtualizar, setItemParaAtualizar] = useState(null);
   const [modalDeletarAberto, setModalDeletarAberto] = useState(false);
   const [musicaParaDeletar, setMusicaParaDeletar] = useState(null);
 
-  // Banner com query SQL executada
   const [sqlInfo, setSqlInfo] = useState(null);
-
   const [loading, setLoading] = useState(true);
   const [backendOffline, setBackendOffline] = useState(false);
-  const [usandoMock, setUsandoMock] = useState(() => dashboardService.isMockAtivo());
   const [versaoCatalogo, setVersaoCatalogo] = useState(0);
-
-  const alternarMock = () => {
-    const novo = !usandoMock;
-    dashboardService.setMockAtivo(novo);
-    setUsandoMock(novo);
-  };
 
   const carregar = useCallback(async (silencioso = false) => {
     if (!silencioso) setLoading(true);
@@ -90,13 +75,12 @@ export function useDashboardController() {
 
     setBackendOffline(res.every((r) => r.erro));
     if (!silencioso) setLoading(false);
-  }, [filtros, usandoMock]);
+  }, [filtros]);
 
   useEffect(() => {
     carregar();
   }, [carregar]);
 
-  // Carregar detalhes do cantor quando selecionado
   useEffect(() => {
     if (!cantorSelecionado) {
       setCantorDetalhe(null);
@@ -115,10 +99,6 @@ export function useDashboardController() {
 
   const atualizarFiltro = (campo, valor) =>
     setFiltros((f) => ({ ...f, [campo]: valor }));
-
-  // =========================================================================
-  // Handlers de Ações CRUD
-  // =========================================================================
 
   const handleSalvarNovaMusica = async (formulario) => {
     const res = await dashboardService.criarMusica(formulario);
@@ -184,7 +164,6 @@ export function useDashboardController() {
       sql_executado: res.sql_executado,
     });
 
-    // Atualização otimista imediata na tela (sem zerar dados)
     setDados((prev) => ({
       ...prev,
       resumo: prev.resumo
@@ -221,11 +200,6 @@ export function useDashboardController() {
     setModalAtualizarAberto(true);
   };
 
-  const abrirAtualizarGenerico = () => {
-    setItemParaAtualizar(null);
-    setModalAtualizarAberto(true);
-  };
-
   const abrirDeletar = (musica) => {
     setMusicaParaDeletar(musica);
     setModalDeletarAberto(true);
@@ -236,19 +210,13 @@ export function useDashboardController() {
     filtros,
     loading,
     backendOffline,
-    usandoMock,
-    alternarMock,
     versaoCatalogo,
     atualizarFiltro,
     recarregar: carregar,
-
-    // Cantor
     cantorSelecionado,
     setCantorSelecionado,
     cantorDetalhe,
     carregandoCantor,
-
-    // CRUD
     modalCriarAberto,
     setModalCriarAberto,
     modalAtualizarAberto,
@@ -257,16 +225,11 @@ export function useDashboardController() {
     modalDeletarAberto,
     setModalDeletarAberto,
     musicaParaDeletar,
-
-    // Ações
     handleSalvarNovaMusica,
     handleSalvarAtualizar,
     handleConfirmarDeletar,
     abrirAtualizarMusica,
-    abrirAtualizarGenerico,
     abrirDeletar,
-
-    // SQL Banner
     sqlInfo,
     fecharSqlBanner: () => setSqlInfo(null),
   };

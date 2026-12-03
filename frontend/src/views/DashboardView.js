@@ -12,8 +12,7 @@ import SqlBanner from "./components/SqlBanner";
 import TopMusicasTable from "./components/TopMusicasTable";
 
 /**
- * TELA 4 — Dashboard Administrativo com Controle CRUD do Banco.
- * Portado do Projeto Jukebox e protegido por autenticação ADM.
+ * TELA 4 — Dashboard Administrativo com métricas analíticas e CRUD do catálogo.
  */
 export default function DashboardView({ onVoltarJukebox }) {
   const {
@@ -21,18 +20,12 @@ export default function DashboardView({ onVoltarJukebox }) {
     filtros,
     loading,
     backendOffline,
-    usandoMock,
-    alternarMock,
     versaoCatalogo,
     atualizarFiltro,
-
-    // Cantor
     cantorSelecionado,
     setCantorSelecionado,
     cantorDetalhe,
     carregandoCantor,
-
-    // Modais
     modalCriarAberto,
     setModalCriarAberto,
     modalAtualizarAberto,
@@ -41,15 +34,11 @@ export default function DashboardView({ onVoltarJukebox }) {
     modalDeletarAberto,
     setModalDeletarAberto,
     musicaParaDeletar,
-
-    // Ações
     handleSalvarNovaMusica,
     handleSalvarAtualizar,
     handleConfirmarDeletar,
     abrirAtualizarMusica,
     abrirDeletar,
-
-    // SQL Banner
     sqlInfo,
     fecharSqlBanner,
   } = useDashboardController();
@@ -78,7 +67,6 @@ export default function DashboardView({ onVoltarJukebox }) {
             </button>
           )}
 
-          {/* Botão de Adicionar Nova Música */}
           <button
             className="btn-add-musica"
             onClick={() => setModalCriarAberto(true)}
@@ -87,7 +75,6 @@ export default function DashboardView({ onVoltarJukebox }) {
             ➕ Adicionar Música
           </button>
 
-          {/* Filtro de Gênero */}
           <div className="filtros">
             <label>
               Gênero
@@ -115,16 +102,11 @@ export default function DashboardView({ onVoltarJukebox }) {
         </div>
       </header>
 
-      {/* Banner de Feedback SQL */}
       <SqlBanner sqlInfo={sqlInfo} onFechar={fecharSqlBanner} />
 
-      {backendOffline && !usandoMock && (
+      {backendOffline && (
         <div className="aviso-offline">
-          <span>
-            ⚠️ <strong>Aviso:</strong> Backend desconectado na porta 8000. Inicie o servidor com{" "}
-            <code>uvicorn app.main:app --port 8000 --reload</code> ou clique em{" "}
-            <strong>&quot;⚪ Usar Mock&quot;</strong> no rodapé para visualizar dados simulados.
-          </span>
+          <span>⚠️ Não foi possível conectar à API no momento.</span>
         </div>
       )}
 
@@ -163,7 +145,6 @@ export default function DashboardView({ onVoltarJukebox }) {
         </div>
       </main>
 
-      {/* Modais de CRUD */}
       <ModalCriarMusica
         aberto={modalCriarAberto}
         onFechar={() => setModalCriarAberto(false)}
@@ -186,24 +167,9 @@ export default function DashboardView({ onVoltarJukebox }) {
         musicaParaDeletar={musicaParaDeletar}
       />
 
-      {/* Rodapé e Botão de Ativar / Desativar Mock */}
       <footer className="rodape-container">
-        <div className="rodape-mock-controle">
-          <button
-            type="button"
-            className={`btn-mock-toggle ${usandoMock ? "mock-ativo" : "mock-inativo"}`}
-            onClick={alternarMock}
-            title={
-              usandoMock
-                ? "Clique para desativar o mock e voltar à conexão com o banco"
-                : "Clique para ativar os dados simulados (mock)"
-            }
-          >
-            {usandoMock ? "🟢 Mock Ativado (Clique para Desativar)" : "⚪ Usar Mock"}
-          </button>
-        </div>
         <div className="rodape muted">
-          DCA3603 • Engenharia de Software • UFRN 2026.2 — Projeto JukeBox
+          DCA3603 • Engenharia de Software • UFRN 2026.2 — Grupo 7
         </div>
       </footer>
     </div>

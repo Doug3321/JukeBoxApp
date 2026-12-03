@@ -1,8 +1,4 @@
-"""Conexão com o MySQL (jukebox_db).
-
-Ainda NÃO está em uso: será ativada quando o banco dos colegas estiver pronto
-(DATA_SOURCE=mysql no .env).
-"""
+"""Gerenciamento de engine e sessões SQLAlchemy para o banco MySQL."""
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 

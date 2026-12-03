@@ -1,24 +1,4 @@
-"""Serviço principal da JukeBox.
-
-Arquitetura de dados:
-- Fonte oficial das músicas e gêneros: `MusicaRepository` (banco relacional MySQL / CSV do Spotify,
-  totalmente integrado ao CRUD do Dashboard ADM).
-- `MusicProviderAdapter` (`YouTubeMusicAdapter`): enriquece a faixa em reprodução / vencedora
-  com `video_id` (áudio real) e `capa_url` usando busca rápida (`limit=1` + cache TTL).
-
-Regras da Tela 1:
-- Opções 1..4: músicas cadastradas no banco para o gênero atual (excluindo sempre a que está tocando).
-- Opção 5: "Mais Músicas do Gênero".
-- Quando o total de votos da rodada atinge `usuarios_conectados`:
-  - Se "Mais Músicas do Gênero" tiver mais votos que o total das músicas 1..4:
-    sorteia 4 novas músicas do gênero no banco (sem cortar a atual) e reseta os votos.
-  - Caso contrário, a música campeã entre 1..4 fica definida como próxima e
-    aguarda a música atual terminar para começar a tocar.
-
-Regras da Tela 2:
-- Sorteia 7 gêneros aleatórios cadastrados no banco com uma música destaque de cada gênero.
-- Opção 8 ("Mais Gêneros") sorteia 7 novos gêneros diferentes dos atuais.
-"""
+"""Serviço de domínio e estado em tempo real da JukeBox."""
 import logging
 import random
 import time
@@ -315,15 +295,14 @@ class JukeboxService:
             self._carregar_genero(self._genero_atual)
 
     def _quorum_atual(self) -> int:
-        """Usa a quantidade real de celulares conectados via WS; se 0, mantém padrão de simulação."""
         return self._celulares_conectados if self._celulares_conectados > 0 else self._usuarios_conectados
 
     def atualizar_celulares_conectados(self, quantidade: int) -> None:
         self._celulares_conectados = max(0, quantidade)
 
-    def _proximo_id_simulado(self) -> str:
+    def _proximo_id_anonimo(self) -> str:
         self._sim_seq += 1
-        return f"sim-{self._sim_seq}"
+        return f"anon-{self._sim_seq}"
 
     def _recomputar_votos_player(self) -> None:
         votos_musicas: dict[str, int] = {}
@@ -537,7 +516,6 @@ class JukeboxService:
             min(QTD_GENEROS_SECUNDARIOS, len(secundarios_novos)),
         )
 
-        # Completa até 7 caso o banco de teste tenha poucos gêneros
         escolhidos = escolhidos_fortes + escolhidos_secundarios
         if len(escolhidos) < 7:
             restantes = [g for g in todos_generos if g not in escolhidos]
@@ -722,7 +700,7 @@ class JukeboxService:
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
-        chave = user_id or self._proximo_id_simulado()
+        chave = user_id or self._proximo_id_anonimo()
         if user_id and user_id in self._votos_usuario_player:
             return self._montar_estado(user_id=user_id)
 
@@ -753,7 +731,7 @@ class JukeboxService:
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
-        chave = user_id or self._proximo_id_simulado()
+        chave = user_id or self._proximo_id_anonimo()
         if user_id and user_id in self._votos_usuario_player:
             return self._montar_estado(user_id=user_id)
 
@@ -789,7 +767,7 @@ class JukeboxService:
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
-        chave = user_id or self._proximo_id_simulado()
+        chave = user_id or self._proximo_id_anonimo()
         if user_id and user_id in self._votos_usuario_player:
             return self._montar_estado(user_id=user_id)
 
@@ -881,7 +859,7 @@ class JukeboxService:
             estado.todos_votaram_genero = True
             return estado
 
-        chave_user = user_id or self._proximo_id_simulado()
+        chave_user = user_id or self._proximo_id_anonimo()
         if user_id and user_id in self._votos_usuario_genero:
             return self._montar_estado(incluir_generos=True, user_id=user_id)
 
@@ -891,7 +869,7 @@ class JukeboxService:
         return self._montar_estado(incluir_generos=True, user_id=user_id)
 
     def votar_mais_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
-        chave_user = user_id or self._proximo_id_simulado()
+        chave_user = user_id or self._proximo_id_anonimo()
         if user_id and user_id in self._votos_usuario_genero:
             return self._montar_estado(incluir_generos=True, user_id=user_id)
 
@@ -973,48 +951,6 @@ class JukeboxService:
         self._musica_iniciada_em = None
         self._carregar_genero(genero_raw, faixa_inicial=faixa_enriquecida)
         return self._montar_estado(incluir_generos=False, user_id=user_id)
-
-    def simular_votos(
-        self,
-        tela: str = "player",
-        quantidade: int = 5,
-        alvo: str | None = None,
-        user_id: str | None = None,
-    ) -> JukeboxStateDTO:
-        self._garantir_estado_carregado()
-        quorum = self._quorum_atual()
-
-        if tela == "player" and self._opcoes_atuais:
-            if self._proxima_musica_definida is not None:
-                return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
-
-            restantes = max(0, quorum - self._total_votos_rodada_player())
-            for _ in range(min(quantidade, restantes)):
-                sim_id = self._proximo_id_simulado()
-                if alvo == "more_tracks":
-                    self._votos_usuario_player[sim_id] = ("more_tracks", "more_tracks")
-                else:
-                    sorteada = random.choice(self._opcoes_atuais)
-                    self._votos_usuario_player[sim_id] = ("track", sorteada.id_musica)
-            self._recomputar_votos_player()
-            evento = self._avaliar_quorum_player()
-            return self._montar_estado(
-                incluir_generos=(self._tela_ativa == "genres"),
-                evento_rodada=evento,
-                user_id=user_id,
-            )
-
-        if tela == "genres":
-            cards = self._montar_cards_generos(garantir=True)
-            restantes = max(0, quorum - self._total_votos_rodada_genero())
-            for _ in range(min(quantidade, restantes)):
-                sim_id = self._proximo_id_simulado()
-                sorteado = random.choice(cards)
-                self._votos_usuario_genero[sim_id] = ("genre", sorteado.genero)
-            self._recomputar_votos_genero()
-            return self._montar_estado(incluir_generos=True, user_id=user_id)
-
-        return self._montar_estado(user_id=user_id)
 
 
 _jukebox_service_instance: JukeboxService | None = None
