@@ -246,11 +246,15 @@ class DashboardService:
 
         elif tipo == "artista":
             qtd = self.repo.atualizar_artista(alvo, novo)
+            if qtd == 0:
+                return RespostaCrudDTO(sucesso=False, mensagem=f"Artista '{alvo}' não encontrado.", sql_executado="")
             sql = f"UPDATE artista SET nome_artista = '{novo}' WHERE nome_artista = '{alvo}';"
             msg = f"Nome do artista atualizado de '{alvo}' para '{novo}' em {qtd} músicas!"
 
         elif tipo == "album":
             qtd = self.repo.atualizar_album(alvo, novo)
+            if qtd == 0:
+                return RespostaCrudDTO(sucesso=False, mensagem=f"Álbum '{alvo}' não encontrado.", sql_executado="")
             sql = f"UPDATE album SET nome_album = '{novo}' WHERE nome_album = '{alvo}';"
             msg = f"Nome do álbum atualizado de '{alvo}' para '{novo}' em {qtd} faixas!"
 

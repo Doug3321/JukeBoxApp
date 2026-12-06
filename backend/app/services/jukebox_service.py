@@ -149,6 +149,7 @@ class JukeboxService:
         self._votos_generos: dict[str, int] = {}
         self._votos_mais_generos: int = 0
         self._votos_usuario_genero: dict[str, tuple[str, str]] = {}
+        self._voto_absoluto_genero: tuple[str, int] | None = None
         self._sim_seq: int = 0
         self._resultado_votacao: ResultadoVotacaoDTO | None = None
 
@@ -299,6 +300,19 @@ class JukeboxService:
 
     def atualizar_celulares_conectados(self, quantidade: int) -> None:
         self._celulares_conectados = max(0, quantidade)
+        if (
+            self._tela_ativa == "player"
+            and self._proxima_musica_definida is None
+            and self._total_votos_rodada_player() >= self._quorum_atual()
+        ):
+            self._avaliar_quorum_player()
+        elif (
+            self._tela_ativa == "genres"
+            and self._total_votos_rodada_genero() >= self._quorum_atual()
+            and self._votos_mais_generos > sum(self._votos_generos.values())
+        ):
+            self._resetar_votos_genero()
+            self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=True)
 
     def _proximo_id_anonimo(self) -> str:
         self._sim_seq += 1
@@ -327,6 +341,9 @@ class JukeboxService:
                 votos_generos[valor] = votos_generos.get(valor, 0) + 1
             elif tipo == "more_genres":
                 votos_mais += 1
+        if self._voto_absoluto_genero is not None:
+            gen_abs, peso_abs = self._voto_absoluto_genero
+            votos_generos[gen_abs] = max(votos_generos.get(gen_abs, 0), peso_abs)
         self._votos_generos = votos_generos
         self._votos_mais_generos = votos_mais
 
@@ -339,6 +356,7 @@ class JukeboxService:
 
     def _resetar_votos_genero(self) -> None:
         self._votos_usuario_genero = {}
+        self._voto_absoluto_genero = None
         self._votos_generos = {}
         self._votos_mais_generos = 0
         self._rodada_genero_id += 1
@@ -469,6 +487,7 @@ class JukeboxService:
 
         if self._votos_mudar_genero > total_musicas and self._votos_mudar_genero >= self._votos_mais_musicas:
             self._tela_ativa = "genres"
+            self._resultado_votacao = None
             self._resetar_votos_player()
             self._resetar_votos_genero()
             self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
@@ -659,6 +678,7 @@ class JukeboxService:
     def abrir_selecao_generos(self, user_id: str | None = None) -> JukeboxStateDTO:
         self._tela_ativa = "genres"
         self._musica_iniciada_em = None
+        self._resultado_votacao = None
         self._resetar_votos_genero()
         self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
         return self._montar_estado(incluir_generos=True, user_id=user_id)
@@ -697,6 +717,12 @@ class JukeboxService:
                     user_id=user_id,
                 )
 
+        if self._tela_ativa != "player":
+            return self._montar_estado(
+                incluir_generos=(self._tela_ativa == "genres"),
+                user_id=user_id,
+            )
+
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
@@ -728,6 +754,12 @@ class JukeboxService:
             self._gerar_novas_musicas_do_genero()
             return self._montar_estado(evento_rodada="novas_musicas", user_id=user_id)
 
+        if self._tela_ativa != "player":
+            return self._montar_estado(
+                incluir_generos=(self._tela_ativa == "genres"),
+                user_id=user_id,
+            )
+
         if self._proxima_musica_definida is not None:
             return self._montar_estado(evento_rodada="campea_definida", user_id=user_id)
 
@@ -755,12 +787,19 @@ class JukeboxService:
         # Voto absoluto do Administrador: abre a Tela 2 de gêneros imediatamente
         if is_admin:
             self._tela_ativa = "genres"
+            self._resultado_votacao = None
             self._resetar_votos_player()
             self._resetar_votos_genero()
             self._generos_sorteados = self._sortear_sete_generos_do_banco(evitar_atuais=False)
             return self._montar_estado(
                 incluir_generos=True,
                 evento_rodada="mudar_genero",
+                user_id=user_id,
+            )
+
+        if self._tela_ativa != "player":
+            return self._montar_estado(
+                incluir_generos=(self._tela_ativa == "genres"),
                 user_id=user_id,
             )
 
@@ -842,15 +881,20 @@ class JukeboxService:
         user_id: str | None = None,
         is_admin: bool = False,
     ) -> JukeboxStateDTO:
+        self._montar_cards_generos(garantir=True)
         chave_genero = _formatar_nome_genero(genero)
+        generos_validos = {_formatar_nome_genero(g) for g, _ in self._generos_sorteados}
+        if generos_validos and chave_genero not in generos_validos:
+            return self._montar_estado(incluir_generos=True, user_id=user_id)
 
         # Voto absoluto do Administrador: garante maioria absoluta imediata para o gênero escolhido
         if is_admin:
             maior_atual = max(self._votos_generos.values(), default=0)
             votos_absolutos = max(self._quorum_atual(), maior_atual + 1)
-            self._votos_generos[chave_genero] = votos_absolutos
+            self._voto_absoluto_genero = (chave_genero, votos_absolutos)
             chave_user = user_id or "admin"
             self._votos_usuario_genero[chave_user] = ("genre", chave_genero)
+            self._recomputar_votos_genero()
             estado = self._montar_estado(
                 incluir_generos=True,
                 evento_rodada="admin_voto_absoluto",

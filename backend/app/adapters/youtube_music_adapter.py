@@ -250,6 +250,8 @@ class YouTubeMusicAdapter(MusicProviderAdapter):
             candidatos,
             key=lambda cand: pontuar_candidato_youtube(musica, cand),
         )
+        if pontuar_candidato_youtube(musica, melhor) <= 0:
+            return musica
         return replace(
             musica,
             video_id=melhor.video_id or musica.video_id,

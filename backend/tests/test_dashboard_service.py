@@ -261,7 +261,6 @@ def test_deletar_musica_inexistente_falha(dashboard):
     assert resposta.sucesso is False
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: renomear artista que não existe retorna sucesso=True")
 def test_atualizar_artista_inexistente_deve_falhar(dashboard):
     resposta = dashboard.atualizar_item(
         AtualizarItemDTO(tipo="artista", identificador="Artista Fantasma", novo_nome="Outro")

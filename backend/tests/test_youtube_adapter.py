@@ -248,7 +248,6 @@ def test_versao_karaoke_pontua_menos_que_a_original(adaptador, fabrica_musica):
     assert pontuar_candidato_youtube(musica, original) > pontuar_candidato_youtube(musica, karaoke)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: enriquecer_musica usa o 'melhor' candidato mesmo com pontuação zero")
 def test_enriquecer_nao_deve_usar_candidato_sem_relacao_nenhuma(fabrica_musica):
     sem_relacao = item_yt("lixo1", "Totally Different Song", ("Someone Else",), "Outro Album", "1:40")
     adaptador = YouTubeMusicAdapter(client=FakeYTClient([sem_relacao]))

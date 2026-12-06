@@ -394,14 +394,8 @@ def test_busca_sem_resultado_no_banco_cai_para_o_youtube(servico):
 
 
 # =========================================================================== #
-# BUGS CONHECIDOS (xfail)
+# Casos de borda e invariantes da votação
 # =========================================================================== #
-# `xfail(strict=True)` significa: "sei que este teste FALHA hoje por causa de um
-# bug". Enquanto o bug existir, o pytest mostra "xfailed" e a suíte continua
-# verde. Quando alguém corrigir o bug, o teste passa, o pytest acusa XPASS
-# (erro, por causa do strict) e a pessoa remove o marcador. O teste descreve o
-# comportamento CORRETO.
-@pytest.mark.xfail(strict=True, reason="BUG: voto em gênero inexistente é aceito e conta para o quórum")
 def test_voto_em_genero_inexistente_deve_ser_ignorado(servico):
     servico.obter_estado(incluir_generos=True)
 
@@ -410,7 +404,6 @@ def test_voto_em_genero_inexistente_deve_ser_ignorado(servico):
     assert estado.total_votos_generos == 0
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: voto de player na tela de resultado muda a tela")
 def test_voto_de_player_nao_deve_mudar_a_tela_de_resultado(servico):
     servico.atualizar_celulares_conectados(1)
     genero = servico.obter_estado(incluir_generos=True).generos_exibidos[0].genero
@@ -422,7 +415,6 @@ def test_voto_de_player_nao_deve_mudar_a_tela_de_resultado(servico):
     assert estado.tela_ativa == "result"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: resultado_votacao antigo nunca é limpo")
 def test_resultado_da_votacao_antigo_some_ao_reabrir_os_generos(servico):
     genero = servico.obter_estado(incluir_generos=True).generos_exibidos[0].genero
     servico.finalizar_votacao_genero(genero_forcado=genero, user_id="tv")
@@ -432,7 +424,6 @@ def test_resultado_da_votacao_antigo_some_ao_reabrir_os_generos(servico):
     assert estado.resultado_votacao is None
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: quórum não é reavaliado quando um celular desconecta")
 def test_quorum_e_reavaliado_quando_celular_desconecta(servico_no_player):
     escolhida = servico_no_player.obter_estado().opcoes_musicas[0].id_musica
     servico_no_player.votar_musica(escolhida, "u1")
@@ -442,7 +433,6 @@ def test_quorum_e_reavaliado_quando_celular_desconecta(servico_no_player):
     assert servico_no_player.obter_estado().proxima_musica_definida is not None
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: voto absoluto do admin é zerado se outro usuário cancelar")
 def test_voto_absoluto_do_admin_sobrevive_ao_cancelamento_de_outro(servico):
     cards = servico.obter_estado(incluir_generos=True).generos_exibidos
     a, b = cards[0].genero, cards[1].genero
